@@ -36,8 +36,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
+          SDK_MGR="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MGR" ]; then
+            yes | "$SDK_MGR" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -80,7 +87,8 @@ jobs:
           name: Bolajon ERP Android v1.0.${{ github.run_number }}
           body: |
             **Bolajon ERP Mobil Ilova (Android APK)**
-            - Ota-ona va Tarbiyachi interfeyslari
-            - Web sayt bilan bir xil Light/Dark dizayn (`tokens.css`)
-            - Real Backend & PostgreSQL integratsiyasi (hamda ilova ichidan Server URL sozlash imkoniyati)
+            - Barcha rollar uchun to‘liq ERP: Direktor, Hisobchi, Tarbiyachi, Hamshira, Bosh oshpaz, Qo‘riqchi, Ota-ona va Superadmin
+            - Login/parol (username), Avatar, Telegram Bot (`@furqat_kindergartenbot`), Kim olib ketadi? (`PickupAuthorization`), Yoqtirmaydigan ovqatlar (`dislikedFoods`)
+            - Bank kartalari, To‘lov cheki yuklash/tasdiqlash va Kasal kunlar chegirilishi (`Pereraschyot`)
+            - Real Backend & PostgreSQL integratsiyasi (ilova ichidan Server URL / Demo rejimni sozlash imkoniyati)
           files: release-artifacts/bolajon-erp-android.apk
