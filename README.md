@@ -1,6 +1,10 @@
 # Bolajon ERP — Multi-Tenant Kindergarten SaaS & Mobile Platform
 
-Full-stack **Kindergarten Management SaaS (ERP)** and **Parent / Teacher Mobile Platform** supporting multi-branch operations, strict role-based access control (RBAC), clinical/medical monitoring, automated warehouse inventory deduction, bank card & receipt verification workflow, and real-time targeted notifications.
+> **📱 Android Ilovani (APK) Yuklab Olish (1 bosishda):**  
+> 👉 [**bolajon-erp-android.apk (v1.0.3 — 82.5 MB) ni yuklab olish**](https://github.com/eventuallyawaken/bolajon/releases/latest/download/bolajon-erp-android.apk)  
+> Barcha relizlar: https://github.com/eventuallyawaken/bolajon/releases
+
+Full-stack **Kindergarten Management SaaS (ERP)** and **All-Roles Mobile App (`Director`, `Accountant`, `Teacher`, `Nurse`, `Chef`, `Guard`, `Parent`, `Superadmin`)** supporting multi-branch operations, strict role-based access control (RBAC), clinical/medical monitoring, automated monthly invoicing & sick-day deductions (`Pereraschyot`), pickup authorizations, food dislikes, Telegram Bot alerts, bank card & receipt verification workflow, and real-time targeted notifications.
 
 ---
 
@@ -70,5 +74,8 @@ npx expo start -c
 
 ## Android APK Releases
 
-Automated Android builds are available in the repository **Releases** section:
+Direct APK download (latest release):
+`https://github.com/eventuallyawaken/bolajon/releases/latest/download/bolajon-erp-android.apk`
+
+All releases:
 `https://github.com/eventuallyawaken/bolajon/releases`
