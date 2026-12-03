@@ -51,9 +51,10 @@ model Tenant {
   groups    Group[]
   children  Child[]
   invoices      SubscriptionInvoice[]
-  auditLogs     AuditLog[]
-  notifications Notification[]
-  paymentCards  PaymentCard[]
+  auditLogs            AuditLog[]
+  notifications        Notification[]
+  paymentCards         PaymentCard[]
+  pickupAuthorizations PickupAuthorization[]
 
   @@map("tenants")
 }
@@ -144,11 +145,14 @@ model User {
   tenantId     String?   @map("tenant_id") // null for Superadmin
   branchId     String?   @map("branch_id")
   roleId       String    @map("role_id")
-  fullName     String    @map("full_name")
-  phone        String    @unique
-  email        String?
-  avatarUrl    String?   @map("avatar_url")
-  passwordHash String    @map("password_hash")
+  fullName          String    @map("full_name")
+  phone             String    @unique
+  username          String?   @unique @map("username")
+  email             String?
+  avatarUrl         String?   @map("avatar_url")
+  telegramChatId    String?   @map("telegram_chat_id")
+  telegramLinkToken String?   @unique @map("telegram_link_token")
+  passwordHash      String    @map("password_hash")
   salaryAmount BigInt    @default(0) @map("salary_amount")
   status       String    @default("active") // active | leave | inactive
   hiredDate    DateTime? @map("hired_date")
@@ -213,22 +217,25 @@ model Child {
   birthDate    DateTime  @map("birth_date")
   gender       String    @default("male")
   address      String?
-  monthlyFee   BigInt    @default(1800000) @map("monthly_fee")
-  allergies    String?
-  medicalNotes String?   @map("medical_notes")
-  status       String    @default("active")
-  enrolledAt   DateTime  @default(now()) @map("enrolled_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  deletedAt    DateTime? @map("deleted_at")
+  monthlyFee    BigInt    @default(1800000) @map("monthly_fee")
+  allergies     String?
+  dislikedFoods String?   @map("disliked_foods")
+  foodNote      String?   @map("food_note")
+  medicalNotes  String?   @map("medical_notes")
+  status        String    @default("active")
+  enrolledAt    DateTime  @default(now()) @map("enrolled_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
 
-  tenant         Tenant           @relation(fields: [tenantId], references: [id])
-  branch         Branch           @relation(fields: [branchId], references: [id])
-  group          Group            @relation(fields: [groupId], references: [id])
-  parents        ChildParent[]
-  attendances    Attendance[]
-  payments       Payment[]
-  medicalRecords MedicalRecord[]
+  tenant               Tenant                @relation(fields: [tenantId], references: [id])
+  branch               Branch                @relation(fields: [branchId], references: [id])
+  group                Group                 @relation(fields: [groupId], references: [id])
+  parents              ChildParent[]
+  attendances          Attendance[]
+  payments             Payment[]
+  medicalRecords       MedicalRecord[]
+  pickupAuthorizations PickupAuthorization[]
 
   @@map("children")
 }
@@ -339,11 +346,19 @@ model Payment {
   cardSnapshot      Json?     @map("card_snapshot")
   transactionId     String    @unique @map("transaction_id")
   amount            BigInt
+  baseAmount        BigInt?   @map("base_amount")
+  excusedDaysCount  Int       @default(0) @map("excused_days_count")
+  deductionPerDay   BigInt    @default(0) @map("deduction_per_day")
+  deductionAmount   BigInt    @default(0) @map("deduction_amount")
+  deductionReason   String?   @map("deduction_reason")
+  billingMonth      String?   @map("billing_month") // YYYY-MM
+  isAutoInvoice     Boolean   @default(false) @map("is_auto_invoice")
+  linkedPaymentId   String?   @map("linked_payment_id")
   month             String
   periodStart       String?   @map("period_start")
   periodEnd         String?   @map("period_end")
-  method            String    @default("payme") // payme | click | bank | cash | card_transfer
-  status            String    @default("paid") // paid | pending | overdue | rejected
+  method            String    @default("payme") // payme | click | bank | cash | card_transfer | invoice
+  status            String    @default("paid") // paid | pending | overdue | rejected | settled
   receiptNumber     String?   @map("receipt_number")
   receiptImageUrl   String?   @map("receipt_image_url")
   submittedByUserId String?   @map("submitted_by_user_id")
@@ -489,4 +504,36 @@ model Notification {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+// -------------------------------------------------------------
+// 8. PICKUP AUTHORIZATIONS (Olib ketish nazorati)
+// -------------------------------------------------------------
+
+model PickupAuthorization {
+  id                String    @id @default(uuid())
+  tenantId          String    @map("tenant_id")
+  childId           String    @map("child_id")
+  createdByUserId   String?   @map("created_by_user_id")
+  personName        String    @map("person_name")
+  relation          String
+  phone             String
+  passportInfo      String?   @map("passport_info")
+  photoUrl          String?   @map("photo_url")
+  pickupDate        String    @map("pickup_date") // YYYY-MM-DD
+  expectedTime      String?   @map("expected_time")
+  notes             String?
+  status            String    @default("active") // active | picked_up | cancelled
+  confirmedByUserId String?   @map("confirmed_by_user_id")
+  confirmedByName   String?   @map("confirmed_by_name")
+  pickedUpAt        DateTime? @map("picked_up_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  child  Child  @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, pickupDate])
+  @@index([childId, pickupDate])
+  @@map("pickup_authorizations")
 }

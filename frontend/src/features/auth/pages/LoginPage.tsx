@@ -111,7 +111,7 @@ export const LoginPage: React.FC = () => {
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+998 90 123 45 66"
+              placeholder={t('login.phonePlaceholder')}
               required
               style={{
                 width: '100%',

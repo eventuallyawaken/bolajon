@@ -6,6 +6,7 @@ export interface AuthUser {
   id: string;
   fullName: string;
   phone: string;
+  username?: string | null;
   email?: string | null;
   avatarUrl?: string | null;
   role: string;
@@ -36,6 +37,13 @@ const ROLE_ALIASES: Record<string, string> = {
   hamshira: 'nurse',
   parent: 'parent',
   ota_ona: 'parent',
+  chef: 'chef',
+  oshpaz: 'chef',
+  bosh_oshpaz: 'chef',
+  guard: 'guard',
+  qorovul: 'guard',
+  security: 'guard',
+  qo_riqchi___qorovul: 'guard',
 };
 
 export function normalizeRole(role?: string | null): string {
@@ -55,15 +63,19 @@ export function getDefaultRouteForRole(role?: string | null): string {
     case 'superadmin':
       return '/superadmin';
     case 'teacher':
+    case 'guard':
       return '/attendance';
     case 'nurse':
       return '/medical';
+    case 'chef':
+      return '/warehouse';
     case 'parent':
       return '/parent';
     case 'director':
     case 'accountant':
-    default:
       return '/dashboard';
+    default:
+      return '/settings';
   }
 }
 

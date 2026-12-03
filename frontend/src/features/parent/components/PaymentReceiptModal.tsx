@@ -66,6 +66,22 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               <span className="receipt-row-label">{t('dash.colMethod')}</span>
               <span className="receipt-row-val">{payment.method}</span>
             </div>
+            {payment.deductionAmount && payment.deductionAmount > 0 ? (
+              <>
+                <div className="receipt-row">
+                  <span className="receipt-row-label">{t('parent.monthlyFee')}</span>
+                  <span className="receipt-row-val tabular-nums">
+                    {(payment.baseAmount ?? payment.amount + payment.deductionAmount).toLocaleString()} {t('common.currency')}
+                  </span>
+                </div>
+                <div className="receipt-row">
+                  <span className="receipt-row-label">Kasallik chegirmasi ({payment.excusedDaysCount || 0} kun)</span>
+                  <span className="receipt-row-val tabular-nums" style={{ color: '#047857' }}>
+                    -{payment.deductionAmount.toLocaleString()} {t('common.currency')}
+                  </span>
+                </div>
+              </>
+            ) : null}
           </div>
 
           <div className="receipt-divider" />

@@ -79,4 +79,34 @@ export const paymentsApi = {
     const res = await http.patch(`/payments/${id}/reject`, { reason });
     return res.data.data;
   },
+
+  async generateMonthlyInvoices(
+    billingMonth?: string
+  ): Promise<{ billingMonth: string; createdCount: number; updatedCount: number; message: string }> {
+    const res = await http.post('/payments/generate-monthly', billingMonth ? { billingMonth } : {});
+    return {
+      ...(res.data?.data || {}),
+      message: res.data?.message || 'Oylik hisoblar yaratildi',
+    };
+  },
+
+  async recalculateMonthlyInvoices(
+    billingMonth?: string
+  ): Promise<{ billingMonth: string; updatedCount: number; message: string }> {
+    const res = await http.post('/payments/recalculate', billingMonth ? { billingMonth } : {});
+    return {
+      ...(res.data?.data || {}),
+      message: res.data?.message || 'To‘lovlar qayta hisoblandi',
+    };
+  },
+
+  async remindDebtors(
+    billingMonth?: string
+  ): Promise<{ totalDebtors: number; notifiedWeb: number; sentTelegram: number; message: string }> {
+    const res = await http.post('/payments/remind-debtors', billingMonth ? { billingMonth } : {});
+    return {
+      ...(res.data?.data || {}),
+      message: res.data?.message || 'Qarzdorlarga eslatma yuborildi',
+    };
+  },
 };

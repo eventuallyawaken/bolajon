@@ -1,31 +1,43 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Linking, Alert, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Phone, LogOut, HeartPulse, User } from 'lucide-react-native';
+import { Phone, Syringe, Settings, LogOut, Server } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
 import { useAuthStore } from '../../../shared/store/useAuthStore';
-import { useParentChildren } from '../hooks/useParentQueries';
+import { useParentChildren, useUpdatePreferencesMutation } from '../hooks/useParentQueries';
+import { AllergyBanner } from '../components/AllergyBanner';
+import { FoodPreferencesModal } from '../components/FoodPreferencesModal';
+import { Avatar } from '../../../shared/ui/Avatar';
+import { TelegramConnectCard } from '../../../shared/ui/TelegramConnectCard';
+import { ProfileSettingsModal } from '../../../shared/ui/ProfileSettingsModal';
+import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
+import { ServerConfigModal } from '../../auth/components/ServerConfigModal';
 import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
-import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
+import { Button } from '../../../shared/ui/Button';
 
 export const ParentProfileScreen: React.FC = () => {
   const router = useRouter();
   const c = useThemeColors();
   const { user, activeChildId, logout } = useAuthStore();
+  const [profileModal, setProfileModal] = useState(false);
+  const [serverModal, setServerModal] = useState(false);
+  const [prefsModal, setPrefsModal] = useState(false);
 
   const childrenQuery = useParentChildren();
   const childrenList = childrenQuery.data || [];
-  const child = childrenList.find((k) => k.id === activeChildId) || childrenList[0];
+  const selectedChild = childrenList.find((ch) => ch.id === activeChildId) || childrenList[0];
+  const updatePrefsMut = useUpdatePreferencesMutation(selectedChild?.id);
 
-  const handleCall = (phoneNumber: string) => {
-    Linking.openURL(`tel:${phoneNumber.replace(/\s+/g, '')}`);
+  const handleCall = (phone?: string) => {
+    if (!phone) return;
+    Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`);
   };
 
   const handleLogout = () => {
-    Alert.alert('Profildan chiqish', 'Haqiqatan ham tizimdan chiqmoqchimisiz?', [
-      { text: 'Bekor qilish', style: 'cancel' },
+    Alert.alert('Profildan chiqish', 'Tizimdan chiqmoqchimisiz?', [
+      { text: 'Yo‘q', style: 'cancel' },
       {
         text: 'Chiqish',
         style: 'destructive',
@@ -37,288 +49,136 @@ export const ParentProfileScreen: React.FC = () => {
     ]);
   };
 
-  if (childrenQuery.isLoading) {
-    return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
-        <LoadingSpinner message="Profil yuklanmoqda..." />
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Mening profilim" subtitle="Ota-ona ma’lumotlari va tibbiy karta" />
+        <ScreenHeader
+          title="Ota-ona profili"
+          subtitle={user?.tenantName || 'Bolajon ERP'}
+          rightAction={<NotificationBellButton />}
+        />
 
-        {/* Parent Info Card */}
         <View style={[styles.userCard, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
-          <View
-            style={[
-              styles.userAvatar,
-              { backgroundColor: c.primarySoft, borderColor: c.primaryBorder },
-            ]}
+          <Avatar name={user?.fullName || 'O'} avatarUrl={user?.avatarUrl} size={62} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.userName, { color: c.textPrimary }]}>{user?.fullName}</Text>
+            <Text style={[styles.userSub, { color: c.textSecondary }]}>
+              {user?.username ? `@${user.username} • ` : ''}{user?.phone}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setProfileModal(true)}
+            style={[styles.iconBtn, { backgroundColor: c.primarySoft }]}
           >
-            <User size={26} color={c.primary} />
-          </View>
-          <View style={styles.userInfo}>
-            <Text style={[styles.userName, { color: c.textPrimary }]}>
-              {user?.fullName || 'Ota-ona'}
-            </Text>
-            <Text style={[styles.userPhone, { color: c.textSecondary }]}>
-              {user?.phone || ''}
-            </Text>
-            <View style={[styles.roleBadgeWrap, { backgroundColor: c.primarySoft }]}>
-              <Text style={[styles.userRoleBadge, { color: c.primaryDark }]}>
-                Ota-ona kabineti
-              </Text>
-            </View>
-          </View>
+            <Settings size={18} color={c.primary} />
+          </TouchableOpacity>
         </View>
 
-        {/* Child Medical Card */}
-        {child && (
-          <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
-            <View style={[styles.cardHeader, { borderBottomColor: c.borderSubtle }]}>
-              <HeartPulse size={20} color={c.primary} />
-              <Text style={[styles.cardTitle, { color: c.textPrimary }]}>
-                {child.fullName} — Tibbiy karta
-              </Text>
-            </View>
+        <TelegramConnectCard />
 
-            <View style={styles.medRow}>
-              <Text style={[styles.medLabel, { color: c.textSecondary }]}>Tug‘ilgan sana:</Text>
-              <Text style={[styles.medVal, { color: c.textPrimary }]}>{child.birthDate}</Text>
-            </View>
+        {selectedChild && (
+          <>
+            <AllergyBanner
+              allergies={selectedChild.allergies}
+              dislikedFoods={selectedChild.dislikedFoods}
+              foodNote={selectedChild.foodNote}
+              onEdit={() => setPrefsModal(true)}
+            />
 
-            <View style={styles.medRow}>
-              <Text style={[styles.medLabel, { color: c.textSecondary }]}>Allergiyalar:</Text>
-              <Text
-                style={[
-                  styles.medVal,
-                  { color: child.allergies.length > 0 ? c.dangerText : c.textPrimary },
-                ]}
-              >
-                {child.allergies.length > 0 ? child.allergies.join(', ') : 'Mavjud emas'}
-              </Text>
-            </View>
-
-            {child.medicalNotes ? (
-              <Text style={[styles.medNote, { color: c.textMuted }]}>{child.medicalNotes}</Text>
-            ) : null}
-
-            {child.vaccinations.length > 0 && (
-              <View style={[styles.vaccineSection, { borderTopColor: c.borderSubtle }]}>
-                <Text style={[styles.vaccineTitle, { color: c.textSecondary }]}>
-                  Emlashlar tarixi:
-                </Text>
-                {child.vaccinations.map((vac, idx) => (
-                  <View key={idx} style={styles.vaccineItem}>
-                    <Text style={[styles.vaccineName, { color: c.textPrimary }]}>• {vac.name}</Text>
-                    <Text style={[styles.vaccineDate, { color: c.textMuted }]}>{vac.date}</Text>
+            <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
+              <View style={styles.cardHeader}>
+                <Syringe size={17} color={c.primary} />
+                <Text style={[styles.cardTitle, { color: c.textPrimary }]}>Emlashlar ({selectedChild.fullName})</Text>
+              </View>
+              {selectedChild.vaccinations.length === 0 ? (
+                <Text style={[styles.empty, { color: c.textMuted }]}>Emlash yozuvlari kiritilmagan</Text>
+              ) : (
+                selectedChild.vaccinations.map((v, i) => (
+                  <View key={i} style={[styles.vacRow, { borderTopColor: c.borderSubtle }]}>
+                    <Text style={[styles.vacName, { color: c.textPrimary }]}>{v.name}</Text>
+                    <Text style={[styles.vacDate, { color: c.textSecondary }]}>{v.date}</Text>
                   </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Quick Call Actions */}
-        {child && (
-          <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
-            <View style={[styles.cardHeader, { borderBottomColor: c.borderSubtle }]}>
-              <Phone size={18} color={c.primary} />
-              <Text style={[styles.cardTitle, { color: c.textPrimary }]}>Tezkor qo‘ng‘iroqlar</Text>
+                ))
+              )}
             </View>
 
-            <TouchableOpacity
-              style={[styles.callButton, { backgroundColor: c.subtle, borderColor: c.borderSubtle }]}
-              onPress={() => handleCall(child.teacherPhone)}
-              activeOpacity={0.75}
-            >
-              <View style={[styles.callIconBox, { backgroundColor: c.successBg }]}>
-                <Phone size={18} color={c.success} />
+            <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
+              <Text style={[styles.cardTitle, { color: c.textPrimary, marginBottom: spacing.sm }]}>Tezkor aloqa</Text>
+              <View style={styles.callRow}>
+                {selectedChild.teacherPhone ? (
+                  <Button
+                    title={`Tarbiyachi (${selectedChild.teacherName})`}
+                    size="sm"
+                    icon={<Phone size={14} color="#FFF" />}
+                    onPress={() => handleCall(selectedChild.teacherPhone)}
+                    style={{ flex: 1 }}
+                  />
+                ) : null}
+                {selectedChild.emergencyPhone ? (
+                  <Button
+                    title="Bog‘cha ma’muriyati"
+                    size="sm"
+                    variant="outline"
+                    icon={<Phone size={14} color={c.primary} />}
+                    onPress={() => handleCall(selectedChild.emergencyPhone)}
+                    style={{ flex: 1 }}
+                  />
+                ) : null}
               </View>
-              <View style={styles.callInfo}>
-                <Text style={[styles.callLabel, { color: c.textPrimary }]}>Tarbiyachiga qo‘ng‘iroq</Text>
-                <Text style={[styles.callSub, { color: c.textSecondary }]}>
-                  {child.teacherName} ({child.teacherPhone})
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.callButton, { backgroundColor: c.subtle, borderColor: c.borderSubtle }]}
-              onPress={() => handleCall(child.emergencyPhone)}
-              activeOpacity={0.75}
-            >
-              <View style={[styles.callIconBox, { backgroundColor: c.infoBg }]}>
-                <Phone size={18} color={c.info} />
-              </View>
-              <View style={styles.callInfo}>
-                <Text style={[styles.callLabel, { color: c.textPrimary }]}>Bog‘cha ma’muriyati</Text>
-                <Text style={[styles.callSub, { color: c.textSecondary }]}>{child.emergencyPhone}</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
+            </View>
+          </>
         )}
 
-        <TouchableOpacity
-          style={[styles.logoutButton, { backgroundColor: c.surface, borderColor: c.danger }]}
-          onPress={handleLogout}
-          activeOpacity={0.75}
-        >
-          <LogOut size={18} color={c.danger} />
-          <Text style={[styles.logoutText, { color: c.dangerText }]}>Chiqish</Text>
-        </TouchableOpacity>
+        <View style={styles.footerBtns}>
+          <Button
+            title="Server manzili"
+            variant="secondary"
+            icon={<Server size={16} color={c.textPrimary} />}
+            onPress={() => setServerModal(true)}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title="Chiqish"
+            variant="danger"
+            icon={<LogOut size={16} color="#FFF" />}
+            onPress={handleLogout}
+            style={{ flex: 1 }}
+          />
+        </View>
       </ScrollView>
+
+      <ProfileSettingsModal visible={profileModal} onClose={() => setProfileModal(false)} />
+      <ServerConfigModal visible={serverModal} onClose={() => setServerModal(false)} />
+      {selectedChild && (
+        <FoodPreferencesModal
+          visible={prefsModal}
+          childName={selectedChild.fullName}
+          allergies={selectedChild.allergies}
+          dislikedFoods={selectedChild.dislikedFoods}
+          foodNote={selectedChild.foodNote}
+          loading={updatePrefsMut.isPending}
+          onSave={async (input) => { await updatePrefsMut.mutateAsync(input); }}
+          onClose={() => setPrefsModal(false)}
+        />
+      )}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  userCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    borderWidth: 1,
-    marginBottom: spacing.md,
-    gap: spacing.md,
-  },
-  userAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  userInfo: {
-    flex: 1,
-  },
-  userName: {
-    fontSize: typography.lg,
-    fontWeight: '700',
-  },
-  userPhone: {
-    fontSize: typography.xs,
-    marginTop: 2,
-  },
-  roleBadgeWrap: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    marginTop: 6,
-  },
-  userRoleBadge: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  card: {
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    borderWidth: 1,
-    marginBottom: spacing.md,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: spacing.md,
-    paddingBottom: spacing.xs,
-    borderBottomWidth: 1,
-  },
-  cardTitle: {
-    fontSize: typography.sm,
-    fontWeight: '700',
-  },
-  medRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-  },
-  medLabel: {
-    fontSize: typography.xs,
-  },
-  medVal: {
-    fontSize: typography.xs,
-    fontWeight: '600',
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  medNote: {
-    fontSize: 12,
-    marginTop: 6,
-    lineHeight: 17,
-  },
-  vaccineSection: {
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-  },
-  vaccineTitle: {
-    fontSize: typography.xs,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  vaccineItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 3,
-  },
-  vaccineName: {
-    fontSize: 12,
-  },
-  vaccineDate: {
-    fontSize: 11,
-  },
-  callButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    marginBottom: spacing.sm,
-    gap: spacing.md,
-  },
-  callIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  callInfo: {
-    flex: 1,
-  },
-  callLabel: {
-    fontSize: typography.xs,
-    fontWeight: '700',
-  },
-  callSub: {
-    fontSize: typography.xs,
-    marginTop: 2,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    marginTop: spacing.sm,
-    gap: 8,
-  },
-  logoutText: {
-    fontSize: typography.sm,
-    fontWeight: '700',
-  },
+  safeArea: { flex: 1 },
+  scrollContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  userCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.xl, borderWidth: 1, marginBottom: spacing.md },
+  userName: { fontSize: typography.base, fontWeight: '800' },
+  userSub: { fontSize: typography.xs, marginTop: 2 },
+  iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.md, marginBottom: spacing.md },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm },
+  cardTitle: { fontSize: typography.base, fontWeight: '700' },
+  empty: { fontSize: typography.xs, fontStyle: 'italic' },
+  vacRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1 },
+  vacName: { fontSize: typography.xs, fontWeight: '700' },
+  vacDate: { fontSize: typography.xs },
+  callRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  footerBtns: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
 });

@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import { useAuthStore } from '../src/shared/store/useAuthStore';
+import { getDefaultRouteForRole, useAuthStore } from '../src/shared/store/useAuthStore';
 
 export default function Index() {
   const { isAuthenticated, role } = useAuthStore();
@@ -8,9 +8,5 @@ export default function Index() {
     return <Redirect href="/(auth)/login" />;
   }
 
-  if (role === 'teacher') {
-    return <Redirect href="/(teacher)/attendance" />;
-  }
-
-  return <Redirect href="/(parent)/home" />;
+  return <Redirect href={getDefaultRouteForRole(role) as any} />;
 }

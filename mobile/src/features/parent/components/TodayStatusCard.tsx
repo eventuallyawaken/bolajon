@@ -1,12 +1,21 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { CheckCircle2, Clock, XCircle, Thermometer, ShieldCheck, Heart, AlertTriangle } from 'lucide-react-native';
+import {
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Thermometer,
+  ShieldCheck,
+  Heart,
+  AlertTriangle,
+  FileCheck2,
+} from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
-import type { TodayAttendance } from '../types';
+import type { ParentTodayAttendance } from '../types';
 
 interface TodayStatusCardProps {
-  attendance: TodayAttendance | null;
+  attendance: ParentTodayAttendance | null;
 }
 
 export const TodayStatusCard: React.FC<TodayStatusCardProps> = ({ attendance }) => {
@@ -14,12 +23,7 @@ export const TodayStatusCard: React.FC<TodayStatusCardProps> = ({ attendance }) 
 
   if (!attendance) {
     return (
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: c.surface, borderColor: c.borderLight, shadowColor: c.shadow },
-        ]}
-      >
+      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
         <View style={styles.headerRow}>
           <View style={styles.titleWithIcon}>
             <Heart size={18} color={c.primary} />
@@ -37,41 +41,65 @@ export const TodayStatusCard: React.FC<TodayStatusCardProps> = ({ attendance }) 
     );
   }
 
-  const isPresent = attendance.status === 'PRESENT';
-  const isLate = attendance.status === 'LATE';
+  const st = String(attendance.status || '').toLowerCase();
+  const isPresent = st === 'present' || attendance.isPresent;
+  const isLate = st === 'late';
+  const isExcused = st === 'excused';
 
-  const statusColor = isPresent ? c.successText : isLate ? c.warningText : c.dangerText;
-  const statusBg = isPresent ? c.successBg : isLate ? c.warningBg : c.dangerBg;
-  const statusBorder = isPresent ? c.success : isLate ? c.warning : c.danger;
-  const statusText = isPresent
-    ? `Keldi${attendance.checkInTime ? ` ${attendance.checkInTime}` : ''}`
+  const statusColor = isPresent
+    ? c.successText
     : isLate
-    ? `Kechikdi${attendance.checkInTime ? ` ${attendance.checkInTime}` : ''}`
-    : 'Kelmadi';
+      ? c.warningText
+      : isExcused
+        ? c.infoText
+        : c.dangerText;
+  const statusBg = isPresent
+    ? c.successBg
+    : isLate
+      ? c.warningBg
+      : isExcused
+        ? c.infoBg
+        : c.dangerBg;
+  const statusBorder = isPresent
+    ? c.success
+    : isLate
+      ? c.warning
+      : isExcused
+        ? c.info
+        : c.danger;
+  const statusText = isPresent
+    ? `Keldi${attendance.checkTime ? ` ${attendance.checkTime}` : ''}`
+    : isLate
+      ? `Kechikdi${attendance.checkTime ? ` ${attendance.checkTime}` : ''}`
+      : isExcused
+        ? 'Sababli (Kasal)'
+        : 'Kelmadi';
 
-  const IconComponent = isPresent ? CheckCircle2 : isLate ? Clock : XCircle;
-  const isHealthy = attendance.morningFilter.status === 'HEALTHY';
-  const isHighTemp = attendance.morningFilter.temperature >= 37.2;
+  const IconComp = isPresent
+    ? CheckCircle2
+    : isLate
+      ? Clock
+      : isExcused
+        ? FileCheck2
+        : XCircle;
+
+  const isHealthy = String(attendance.healthStatus || 'healthy').toLowerCase() === 'healthy';
+  const temp = Number(attendance.temperature ?? 36.6);
+  const isHighTemp = temp >= 37.2;
 
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: c.surface, borderColor: c.borderLight, shadowColor: c.shadow },
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
       <View style={styles.headerRow}>
         <View style={styles.titleWithIcon}>
           <Heart size={18} color={c.primary} />
           <Text style={[styles.cardTitle, { color: c.textPrimary }]}>Bugungi holat</Text>
         </View>
         <View style={[styles.badge, { backgroundColor: statusBg, borderColor: statusBorder }]}>
-          <IconComponent size={14} color={statusColor} />
+          <IconComp size={14} color={statusColor} />
           <Text style={[styles.badgeText, { color: statusColor }]}>{statusText}</Text>
         </View>
       </View>
 
-      {/* Morning Medical Filter */}
       <View style={[styles.filterBox, { backgroundColor: c.subtle, borderColor: c.borderSubtle }]}>
         <View style={styles.filterTopRow}>
           <View
@@ -85,7 +113,7 @@ export const TodayStatusCard: React.FC<TodayStatusCardProps> = ({ attendance }) 
           >
             <Thermometer size={15} color={isHighTemp ? c.danger : c.primary} />
             <Text style={[styles.tempText, { color: isHighTemp ? c.dangerText : c.textPrimary }]}>
-              {attendance.morningFilter.temperature}°C
+              {temp.toFixed(1)}°C
             </Text>
           </View>
 
@@ -96,20 +124,17 @@ export const TodayStatusCard: React.FC<TodayStatusCardProps> = ({ attendance }) 
               <AlertTriangle size={16} color={c.warning} />
             )}
             <Text style={[styles.healthText, { color: isHealthy ? c.successText : c.warningText }]}>
-              {isHealthy ? 'Sog‘lom' : 'Kuzatuvda'}
+              {isHealthy ? 'Sog‘lom' : attendance.healthStatus || 'Kuzatuvda'}
             </Text>
           </View>
         </View>
 
-        <Text style={[styles.inspectorText, { color: c.textSecondary }]}>
-          Tekshirdi:{' '}
-          <Text style={{ fontWeight: '700', color: c.textPrimary }}>
-            {attendance.morningFilter.checkedBy}
-          </Text>
-        </Text>
-        {attendance.morningFilter.note ? (
-          <Text style={[styles.filterNote, { color: c.textMuted }]}>
-            «{attendance.morningFilter.note}»
+        {attendance.notes ? (
+          <Text style={[styles.noteText, { color: c.textSecondary }]}>Izoh: {attendance.notes}</Text>
+        ) : null}
+        {attendance.checkedBy ? (
+          <Text style={[styles.checkedBy, { color: c.textMuted }]}>
+            Tekshirgan: {attendance.checkedBy}
           </Text>
         ) : null}
       </View>
@@ -118,88 +143,19 @@ export const TodayStatusCard: React.FC<TodayStatusCardProps> = ({ attendance }) 
 };
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-    marginBottom: spacing.md,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  titleWithIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: typography.lg,
-    fontWeight: '700',
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    gap: 5,
-  },
-  badgeText: {
-    fontSize: typography.xs,
-    fontWeight: '700',
-  },
-  pendingText: {
-    fontSize: typography.sm,
-    lineHeight: 20,
-  },
-  filterBox: {
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-  },
-  filterTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  tempBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  tempText: {
-    fontSize: typography.sm,
-    fontWeight: '700',
-  },
-  healthStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  healthText: {
-    fontSize: typography.sm,
-    fontWeight: '600',
-  },
-  inspectorText: {
-    fontSize: typography.xs,
-    marginTop: 2,
-  },
-  filterNote: {
-    fontSize: typography.xs,
-    fontStyle: 'italic',
-    marginTop: 6,
-  },
+  card: { borderRadius: radius.xl, padding: spacing.md, borderWidth: 1, marginBottom: spacing.md },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
+  titleWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { fontSize: typography.base, fontWeight: '700' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.full, borderWidth: 1 },
+  badgeText: { fontSize: typography.xs, fontWeight: '700' },
+  pendingText: { fontSize: typography.sm, lineHeight: 20 },
+  filterBox: { borderRadius: radius.lg, padding: spacing.sm, borderWidth: 1, marginTop: 4 },
+  filterTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  tempBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.md, borderWidth: 1 },
+  tempText: { fontSize: typography.sm, fontWeight: '700' },
+  healthStatus: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  healthText: { fontSize: typography.xs, fontWeight: '700' },
+  noteText: { fontSize: typography.xs, marginTop: spacing.xs, lineHeight: 18 },
+  checkedBy: { fontSize: 11, marginTop: 4 },
 });

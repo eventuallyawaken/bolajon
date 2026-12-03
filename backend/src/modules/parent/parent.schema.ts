@@ -69,3 +69,40 @@ export const submitReceiptSchema = z.object({
       ),
   }),
 });
+
+export const updateChildPreferencesSchema = z.object({
+  params: z.object({
+    childId: z.string().min(1, 'Farzand ID si ko‘rsatilishi kerak'),
+  }),
+  body: z.object({
+    allergies: z.string().max(400).optional(),
+    dislikedFoods: z.string().max(500).optional(),
+    foodNote: z.string().max(500).optional(),
+  }),
+});
+
+export const createPickupSchema = z.object({
+  params: z.object({
+    childId: z.string().min(1, 'Farzand ID si ko‘rsatilishi kerak'),
+  }),
+  body: z.object({
+    personName: z.string().trim().min(2, 'Olib ketuvchining F.I.Sh ni kiriting').max(120),
+    relation: z.string().trim().min(2, 'Qarindoshlik darajasini kiriting').max(80),
+    phone: z.string().trim().min(7, 'Telefon raqamini kiriting').max(30),
+    passportInfo: z.string().trim().max(40).optional(),
+    photoUrl: z
+      .string()
+      .max(1_350_000, 'Rasm hajmi juda katta')
+      .refine(
+        (val) => !val || /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(val),
+        'Faqat JPG, PNG yoki WebP rasm yuklang'
+      )
+      .optional(),
+    pickupDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD formatida bo‘lishi kerak')
+      .optional(),
+    expectedTime: z.string().trim().max(20).optional(),
+    notes: z.string().trim().max(300).optional(),
+  }),
+});

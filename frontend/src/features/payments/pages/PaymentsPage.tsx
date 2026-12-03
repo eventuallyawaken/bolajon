@@ -107,6 +107,37 @@ export const PaymentsPage: React.FC = () => {
     toast.info('Karta o‘chirildi.');
   };
 
+  const [isGeneratingMonthly, setIsGeneratingMonthly] = useState(false);
+  const [isRemindingDebtors, setIsRemindingDebtors] = useState(false);
+  const handleRunMonthlyBilling = async () => {
+    try {
+      setIsGeneratingMonthly(true);
+      const res = await paymentsApi.generateMonthlyInvoices();
+      toast.success(res.message);
+      await refreshData();
+    } catch {
+      toast.error('Oylik hisoblarni shakllantirishda xatolik yuz berdi');
+    } finally {
+      setIsGeneratingMonthly(false);
+    }
+  };
+
+  const handleRemindDebtors = async () => {
+    try {
+      setIsRemindingDebtors(true);
+      const res = await paymentsApi.remindDebtors();
+      if (res.totalDebtors > 0) {
+        toast.success(res.message);
+      } else {
+        toast.info(res.message);
+      }
+    } catch {
+      toast.error('Qarzdorlarga eslatma yuborishda xatolik yuz berdi');
+    } finally {
+      setIsRemindingDebtors(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div style={{ padding: '60px 20px', textAlign: 'center' }}>
@@ -270,9 +301,29 @@ export const PaymentsPage: React.FC = () => {
                 </div>
               </div>
 
-              <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)}>
-                {t('payments.add')}
-              </Button>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isRemindingDebtors}
+                  onClick={() => void handleRemindDebtors()}
+                >
+                  {isRemindingDebtors ? t('common.loading') : `✈️ ${t('payments.remindDebtorsBtn')}`}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isGeneratingMonthly}
+                  onClick={() => void handleRunMonthlyBilling()}
+                >
+                  {isGeneratingMonthly ? t('common.loading') : t('payments.runAutoBilling')}
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)}>
+                  {t('payments.add')}
+                </Button>
+              </div>
             </div>
           </div>
 

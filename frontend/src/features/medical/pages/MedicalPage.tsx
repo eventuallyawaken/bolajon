@@ -33,6 +33,8 @@ export const MedicalPage: React.FC = () => {
   const [formType, setFormType] = useState<MedicalRecordType>('checkup');
   const [formDesc, setFormDesc] = useState('');
   const [formDate, setFormDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [formAbsentFrom, setFormAbsentFrom] = useState('');
+  const [formAbsentTo, setFormAbsentTo] = useState('');
   const [isSavingRecord, setIsSavingRecord] = useState(false);
 
   // Edit Child Allergy/Medical Notes Modal
@@ -68,6 +70,8 @@ export const MedicalPage: React.FC = () => {
     setFormType(presetType);
     setFormDesc('');
     setFormDate(new Date().toISOString().slice(0, 10));
+    setFormAbsentFrom('');
+    setFormAbsentTo('');
     setIsAddModalOpen(true);
   };
 
@@ -81,10 +85,15 @@ export const MedicalPage: React.FC = () => {
         recordType: formType,
         description: formDesc.trim(),
         checkedAt: formDate,
+        ...(formType === 'illness' && formAbsentFrom
+          ? { absentFrom: formAbsentFrom, absentTo: formAbsentTo || formAbsentFrom }
+          : {}),
       });
       toast.success('Tibbiy qaydnoma saqlandi va ota-onaga bildirishnoma yuborildi!');
       setIsAddModalOpen(false);
       setFormDesc('');
+      setFormAbsentFrom('');
+      setFormAbsentTo('');
       await loadData();
     } catch {
       toast.error('Tibbiy qaydnoma saqlashda xatolik');
@@ -502,6 +511,44 @@ export const MedicalPage: React.FC = () => {
               minLength={3}
             />
           </div>
+
+          {formType === 'illness' && (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: 'var(--bg-canvas)',
+                border: '1px solid var(--border-light)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {t('medical.sickLeaveTitle')}
+              </div>
+              <div className="form-grid-2">
+                <div>
+                  <label className="form-label">{t('medical.absentFrom')}</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    value={formAbsentFrom}
+                    onChange={(e) => setFormAbsentFrom(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">{t('medical.absentTo')}</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    value={formAbsentTo}
+                    onChange={(e) => setFormAbsentTo(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <Button type="button" variant="secondary" onClick={() => setIsAddModalOpen(false)}>

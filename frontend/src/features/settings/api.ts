@@ -21,6 +21,16 @@ export const settingsApi = {
         smsNotificationsEnabled: true,
         morningCheckStrict: true,
         autoRemindDebtors: true,
+        autoInvoiceOnFirstDay: true,
+        sickDayDeductionEnabled: true,
+        sickDayDeductionMode: 'auto_daily',
+        sickDayFixedAmount: 35000,
+        billingWorkDaysPerMonth: 22,
+        telegramBotEnabled: true,
+        debtReminderDayOfMonth: 5,
+        directorDailySummaryEnabled: true,
+        parentDailyReportEnabled: true,
+        smsProviderMode: 'telegram_fallback',
       };
     }
   },

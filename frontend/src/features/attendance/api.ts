@@ -1,5 +1,5 @@
 import { http } from '@/shared/api/http';
-import type { AttendanceRecord } from './types';
+import type { AttendanceRecord, StaffPickupRecord } from './types';
 
 function mapRecord(r: any): AttendanceRecord {
   const fullName = r.childName || 'Tarbiyalanuvchi';
@@ -20,9 +20,13 @@ function mapRecord(r: any): AttendanceRecord {
     initials,
     groupName: r.groupName || '',
     isPresent: Boolean(r.isPresent),
+    status: (r.status as AttendanceRecord['status']) || (r.isPresent ? 'present' : 'absent'),
     temperature: Number(r.temperature ?? 36.6),
     healthStatus: (r.healthStatus as AttendanceRecord['healthStatus']) || 'healthy',
     notes: r.notes || '',
+    allergies: Array.isArray(r.allergies) ? r.allergies : [],
+    dislikedFoods: Array.isArray(r.dislikedFoods) ? r.dislikedFoods : [],
+    foodNote: r.foodNote || '',
   };
 }
 
@@ -59,7 +63,13 @@ export const attendanceApi = {
       records: records.map((r) => ({
         childId: r.childId,
         isPresent: r.isPresent,
-        status: r.isPresent ? 'present' : 'absent',
+        status: r.isPresent
+          ? r.status === 'late'
+            ? 'late'
+            : 'present'
+          : r.status === 'excused'
+            ? 'excused'
+            : 'absent',
         temperature: Number(r.temperature) || 36.6,
         healthStatus: r.healthStatus || 'healthy',
         notes: r.notes || '',
@@ -83,5 +93,20 @@ export const attendanceApi = {
       sentCount: Number(res.data?.data?.sentCount ?? 0),
       message: res.data?.message || 'Ota-onalarga bildirishnomalar yuborildi',
     };
+  },
+
+  async getPickups(date?: string, groupId?: string): Promise<StaffPickupRecord[]> {
+    const res = await http.get('/attendance/pickups', {
+      params: {
+        ...(date ? { date } : {}),
+        ...(groupId ? { groupId } : {}),
+      },
+    });
+    return res.data?.data || [];
+  },
+
+  async confirmPickup(id: string): Promise<{ id: string; status: string; confirmedByName: string; pickedUpAt?: string }> {
+    const res = await http.patch(`/attendance/pickups/${id}/confirm`);
+    return res.data.data;
   },
 };

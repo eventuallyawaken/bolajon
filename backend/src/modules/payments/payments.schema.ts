@@ -53,3 +53,14 @@ export const rejectPaymentSchema = z.object({
     reason: z.string().trim().min(3, 'Qaytarish sababini kiriting (kamida 3 ta belgi)').max(500),
   }),
 });
+
+export const monthlyBillingSchema = z.object({
+  body: z
+    .object({
+      billingMonth: z
+        .string()
+        .regex(/^\d{4}-\d{2}$/, 'Oy YYYY-MM formatida bo‘lishi kerak')
+        .optional(),
+    })
+    .optional(),
+});

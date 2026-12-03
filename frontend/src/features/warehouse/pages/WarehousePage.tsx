@@ -8,6 +8,8 @@ import type {
   CreateMenuItemInput,
 } from '../types';
 import { warehouseApi } from '../api';
+import { childrenApi } from '@/features/children/api';
+import type { Child } from '@/features/children/types';
 import { StockTable } from '../components/StockTable';
 import { MenuSection } from '../components/MenuSection';
 import { AddStockModal } from '../components/AddStockModal';
@@ -22,6 +24,7 @@ export const WarehousePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'stock' | 'menu'>('stock');
   const [stockItems, setStockItems] = useState<WarehouseItem[]>([]);
   const [menuItems, setMenuItems] = useState<DailyMenuItem[]>([]);
+  const [childrenList, setChildrenList] = useState<Child[]>([]);
   const [isAddStockModalOpen, setIsAddStockModalOpen] = useState(false);
   const [isAddMenuModalOpen, setIsAddMenuModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<WarehouseItem | null>(null);
@@ -31,13 +34,16 @@ export const WarehousePage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([warehouseApi.getWarehouseItems(), warehouseApi.getDailyMenu()]).then(
-      ([items, menus]) => {
-        setStockItems(items);
-        setMenuItems(menus);
-        setIsLoading(false);
-      }
-    );
+    Promise.all([
+      warehouseApi.getWarehouseItems(),
+      warehouseApi.getDailyMenu(),
+      childrenApi.getChildren().catch(() => []),
+    ]).then(([items, menus, kids]) => {
+      setStockItems(items);
+      setMenuItems(menus);
+      setChildrenList(kids);
+      setIsLoading(false);
+    });
   }, []);
 
   const handleAddStock = async (input: AddStockInput) => {
@@ -156,6 +162,7 @@ export const WarehousePage: React.FC = () => {
       ) : (
         <MenuSection
           menuItems={menuItems}
+          childrenList={childrenList}
           onEditMenu={handleOpenEditMenu}
           onDeleteMenu={handleDeleteMenuItem}
         />

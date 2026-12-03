@@ -21,6 +21,8 @@ const ROLE_DISPLAY_KEYS: Record<string, TranslationKey> = {
   teacher: 'role.teacher',
   accountant: 'role.accountant',
   nurse: 'role.nurse',
+  chef: 'role.chef',
+  guard: 'role.guard',
   superadmin: 'role.superadmin',
 };
 
@@ -105,31 +107,31 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
   const allNavSections: NavSection[] = [
     {
       section: t('nav.section.main'),
-      roles: ['director', 'teacher', 'accountant', 'nurse'],
+      roles: ['director', 'teacher', 'accountant', 'nurse', 'chef', 'guard'],
       items: [
         { to: '/dashboard', label: t('nav.dashboard'), roles: ['director', 'accountant'] },
-        { to: '/children', label: t('nav.children'), roles: ['director', 'teacher', 'nurse'] },
+        { to: '/children', label: t('nav.children'), roles: ['director', 'teacher', 'nurse', 'accountant', 'chef'] },
         { to: '/groups', label: t('nav.groups'), roles: ['director', 'teacher'] },
-        { to: '/attendance', label: t('nav.attendance'), roles: ['director', 'teacher', 'nurse'] },
+        { to: '/attendance', label: t('nav.attendance'), roles: ['director', 'teacher', 'nurse', 'guard'] },
         { to: '/medical', label: t('nav.medical'), roles: ['director', 'nurse'] },
       ],
     },
     {
       section: t('nav.section.finance'),
-      roles: ['director', 'accountant'],
+      roles: ['director', 'accountant', 'chef'],
       items: [
         { to: '/payments', label: t('nav.payments'), roles: ['director', 'accountant'] },
         { to: '/expenses', label: t('nav.expenses'), roles: ['director', 'accountant'] },
-        { to: '/warehouse', label: t('nav.warehouse'), roles: ['director', 'accountant'] },
+        { to: '/warehouse', label: t('nav.warehouse'), roles: ['director', 'accountant', 'chef'] },
       ],
     },
     {
       section: t('nav.section.system'),
-      roles: ['director', 'teacher', 'accountant', 'nurse'],
+      roles: ['director', 'teacher', 'accountant', 'nurse', 'chef', 'guard'],
       items: [
         { to: '/staff', label: t('nav.staff'), roles: ['director'] },
         { to: '/branches', label: t('nav.branches'), roles: ['director'] },
-        { to: '/settings', label: t('nav.settings'), roles: ['director', 'teacher', 'accountant', 'nurse'] },
+        { to: '/settings', label: t('nav.settings'), roles: ['director', 'teacher', 'accountant', 'nurse', 'chef', 'guard'] },
       ],
     },
   ];

@@ -3,21 +3,30 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Utensils, Flame, AlertCircle } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
-import type { MenuMeal } from '../types';
+import type { ParentMenuMeal } from '../types';
 
 interface MealCardProps {
-  meal: MenuMeal;
+  meal: ParentMenuMeal;
   childAllergies?: string[];
+  childDislikedFoods?: string[];
 }
 
-export const MealCard: React.FC<MealCardProps> = ({ meal, childAllergies = [] }) => {
+export const MealCard: React.FC<MealCardProps> = ({
+  meal,
+  childAllergies = [],
+  childDislikedFoods = [],
+}) => {
   const c = useThemeColors();
   const searchableText = `${meal.dishName} ${meal.description} ${meal.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
 
   const conflictAllergens = childAllergies.filter((alg) =>
     searchableText.includes(alg.toLowerCase())
   );
+  const conflictDisliked = childDislikedFoods.filter((item) =>
+    searchableText.includes(item.toLowerCase())
+  );
   const hasConflict = conflictAllergens.length > 0;
+  const hasDisliked = conflictDisliked.length > 0;
 
   return (
     <View
@@ -83,6 +92,15 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, childAllergies = [] })
           <AlertCircle size={13} color={c.dangerText} />
           <Text style={[styles.conflictText, { color: c.dangerText }]}>
             Allergiya xavfi: {conflictAllergens.join(', ')}
+          </Text>
+        </View>
+      ) : null}
+
+      {hasDisliked ? (
+        <View style={[styles.conflictBox, { borderTopColor: c.warning }]}>
+          <AlertCircle size={13} color={c.warningText} />
+          <Text style={[styles.conflictText, { color: c.warningText }]}>
+            Yoqtirmaydigan masalliq: {conflictDisliked.join(', ')}
           </Text>
         </View>
       ) : null}

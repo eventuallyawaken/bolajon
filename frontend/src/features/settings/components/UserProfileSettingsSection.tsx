@@ -4,6 +4,7 @@ import { useAuthStore } from '@/shared/store/useAuthStore';
 import { settingsApi } from '../api';
 import { Button } from '@/shared/ui/Button';
 import { AvatarDropzone } from '@/shared/ui/AvatarDropzone';
+import { TelegramConnectCard } from '@/shared/ui/TelegramConnectCard';
 import { useT } from '@/shared/i18n';
 
 export const UserProfileSettingsSection: React.FC = () => {
@@ -205,7 +206,7 @@ export const UserProfileSettingsSection: React.FC = () => {
 
           <div>
             <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-              Login (Telefon raqam) *
+              Telefon raqam *
             </label>
             <input
               type="text"
@@ -217,9 +218,29 @@ export const UserProfileSettingsSection: React.FC = () => {
               required
             />
             <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
-              ℹ️ Tizimga kirishda ushbu telefon raqam login sifatida ishlatiladi
+              ℹ️ Tizimga kirishda {user?.username ? `«${user.username}» logini yoki ` : ''}ushbu telefon raqam ishlatiladi
             </span>
           </div>
+
+          {user?.username && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: 8,
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-light)',
+                fontSize: 12.5,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Tizim logini (Username):</span>
+              <code style={{ fontWeight: 700, color: 'var(--brand-primary)', fontSize: 13 }}>
+                {user.username}
+              </code>
+            </div>
+          )}
 
           <div style={{ marginTop: 'auto', paddingTop: 6 }}>
             <Button
@@ -350,6 +371,11 @@ export const UserProfileSettingsSection: React.FC = () => {
             </Button>
           </div>
         </form>
+      </div>
+
+      {/* Telegram Botga ulanish kartasi (har bir profil egasi uchun) */}
+      <div style={{ marginTop: 20 }}>
+        <TelegramConnectCard compact />
       </div>
     </div>
   );

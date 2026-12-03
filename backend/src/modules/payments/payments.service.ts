@@ -1,6 +1,7 @@
 import { prisma } from '../../config/db.js';
 import { BadRequestError, NotFoundError } from '../../common/errors/AppError.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { billingService, resolveBillingMonth } from './billing.service.js';
 
 function normalizeCardNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -139,11 +140,14 @@ export const paymentsService = {
     if (status && status !== 'all') {
       where.status = status;
     } else if (method && method !== 'all') {
-      if (['overdue', 'pending', 'rejected', 'paid'].includes(method)) {
+      if (['overdue', 'pending', 'rejected', 'paid', 'settled'].includes(method)) {
         where.status = method;
       } else {
         where.method = method;
+        where.status = { not: 'settled' };
       }
+    } else {
+      where.status = { not: 'settled' };
     }
     if (search) {
       where.OR = [
@@ -179,6 +183,13 @@ export const paymentsService = {
         parentName: parent?.fullName || 'Ota-onasi',
         parentPhone: parent?.phone || '',
         amount: Number(p.amount),
+        baseAmount: p.baseAmount !== null ? Number(p.baseAmount) : undefined,
+        excusedDaysCount: p.excusedDaysCount || 0,
+        deductionPerDay: Number(p.deductionPerDay || 0),
+        deductionAmount: Number(p.deductionAmount || 0),
+        deductionReason: p.deductionReason || undefined,
+        billingMonth: p.billingMonth || undefined,
+        isAutoInvoice: p.isAutoInvoice,
         month: p.month,
         periodStart: p.periodStart || undefined,
         periodEnd: p.periodEnd || undefined,
@@ -249,17 +260,39 @@ export const paymentsService = {
     const now = new Date();
     const receiptNumber =
       payment.receiptNumber || `CHK-${now.getFullYear()}-${Math.floor(Math.random() * 9000) + 1000}`;
+    const targetBillingMonth =
+      payment.billingMonth || resolveBillingMonth(payment.month, payment.periodStart || undefined);
 
-    const updated = await prisma.payment.update({
-      where: { id: payment.id },
-      data: {
-        status: 'paid',
-        paidAt: now,
-        receiptNumber,
-        reviewedByUserId: reviewerUserId,
-        reviewedAt: now,
-        rejectionReason: null,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const settledInvoice = await billingService.settleOpenInvoiceOnPayment(
+        tx,
+        tenantId,
+        payment.childId,
+        payment.id,
+        targetBillingMonth
+      );
+
+      return tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: 'paid',
+          paidAt: now,
+          receiptNumber,
+          reviewedByUserId: reviewerUserId,
+          reviewedAt: now,
+          rejectionReason: null,
+          billingMonth: targetBillingMonth,
+          ...(settledInvoice && !payment.baseAmount
+            ? {
+                baseAmount: settledInvoice.baseAmount,
+                excusedDaysCount: settledInvoice.excusedDaysCount,
+                deductionPerDay: settledInvoice.deductionPerDay,
+                deductionAmount: settledInvoice.deductionAmount,
+                deductionReason: settledInvoice.deductionReason,
+              }
+            : {}),
+        },
+      });
     });
 
     await notificationsService.notifyChildParents(tenantId, payment.childId, {
@@ -280,6 +313,13 @@ export const paymentsService = {
       parentName: parent?.fullName || 'Ota-onasi',
       parentPhone: parent?.phone || '',
       amount: Number(updated.amount),
+      baseAmount: updated.baseAmount !== null ? Number(updated.baseAmount) : undefined,
+      excusedDaysCount: updated.excusedDaysCount || 0,
+      deductionPerDay: Number(updated.deductionPerDay || 0),
+      deductionAmount: Number(updated.deductionAmount || 0),
+      deductionReason: updated.deductionReason || undefined,
+      billingMonth: updated.billingMonth || undefined,
+      isAutoInvoice: updated.isAutoInvoice,
       month: updated.month,
       periodStart: updated.periodStart || undefined,
       periodEnd: updated.periodEnd || undefined,
@@ -406,20 +446,78 @@ export const paymentsService = {
     const now = new Date();
     const transactionId = `TX-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${Math.floor(Math.random() * 900) + 100}`;
     const receiptNumber = input.receiptNumber || `CHK-${Math.floor(Math.random() * 90000) + 10000}`;
+    const billingMonth = resolveBillingMonth(input.month);
 
-    return prisma.payment.create({
-      data: {
+    const created = await prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.create({
+        data: {
+          tenantId,
+          branchId: branchId || child!.branchId,
+          childId: child!.id,
+          transactionId,
+          amount: BigInt(Math.round(input.amount)),
+          billingMonth,
+          month: input.month,
+          method: input.method,
+          status: 'paid',
+          receiptNumber,
+          paidAt: now,
+        },
+      });
+
+      const settled = await billingService.settleOpenInvoiceOnPayment(
+        tx,
         tenantId,
-        branchId: branchId || child.branchId,
-        childId: child.id,
-        transactionId,
-        amount: BigInt(Math.round(input.amount)),
-        month: input.month,
-        method: input.method,
-        status: 'paid',
-        receiptNumber,
-        paidAt: now,
-      },
+        child!.id,
+        payment.id,
+        billingMonth
+      );
+
+      if (settled) {
+        return tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            baseAmount: settled.baseAmount,
+            excusedDaysCount: settled.excusedDaysCount,
+            deductionPerDay: settled.deductionPerDay,
+            deductionAmount: settled.deductionAmount,
+            deductionReason: settled.deductionReason,
+          },
+        });
+      }
+
+      return payment;
     });
+
+    await notificationsService.notifyChildParents(tenantId, child.id, {
+      title: `To‘lov qabul qilindi: ${child.fullName}`,
+      message: `${Number(created.amount).toLocaleString()} so‘m (${created.month}) to‘lovi ro‘yxatga olindi. Chek: ${receiptNumber}.`,
+      type: 'success',
+      link: '/parent/payments',
+      category: 'payment',
+    });
+
+    return {
+      id: created.id,
+      transactionId: created.transactionId,
+      childId: created.childId,
+      childName: child.fullName,
+      groupName: child.group?.name || 'Guruhsiz',
+      parentName: 'Ota-onasi',
+      parentPhone: '',
+      amount: Number(created.amount),
+      baseAmount: created.baseAmount !== null ? Number(created.baseAmount) : undefined,
+      excusedDaysCount: created.excusedDaysCount || 0,
+      deductionPerDay: Number(created.deductionPerDay || 0),
+      deductionAmount: Number(created.deductionAmount || 0),
+      deductionReason: created.deductionReason || undefined,
+      billingMonth: created.billingMonth || undefined,
+      isAutoInvoice: created.isAutoInvoice,
+      month: created.month,
+      method: created.method,
+      status: created.status,
+      paidAt: created.paidAt ? created.paidAt.toISOString().slice(0, 16).replace('T', ' ') : '-',
+      receiptNumber: created.receiptNumber || receiptNumber,
+    };
   },
 };

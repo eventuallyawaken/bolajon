@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { useT } from '@/shared/i18n';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { parentApi } from '../api';
-import type { ParentChildOverview, ParentPaymentsData } from '../types';
+import type { ParentChildOverview, ParentPaymentsData, PickupAuthorizationRecord } from '../types';
 import { useParentPortal } from '../context/ParentPortalContext';
 import { ParentChildSidebarCard } from '../components/ParentChildSidebarCard';
 import { AbsenceNoticeModal } from '../components/AbsenceNoticeModal';
+import { PickupAuthorizationModal } from '../components/PickupAuthorizationModal';
+import { ParentPickupsCard } from '../components/ParentPickupsCard';
 
 export const ParentOverviewPage: React.FC = () => {
   const { t } = useT();
@@ -16,20 +19,35 @@ export const ParentOverviewPage: React.FC = () => {
   const { activeChild, isLoadingChildren } = useParentPortal();
   const [overview, setOverview] = useState<ParentChildOverview | null>(null);
   const [payments, setPayments] = useState<ParentPaymentsData | null>(null);
+  const [pickups, setPickups] = useState<PickupAuthorizationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isAbsenceModalOpen, setIsAbsenceModalOpen] = useState(false);
+  const [isPickupModalOpen, setIsPickupModalOpen] = useState(false);
 
   const loadChildData = async (childId: string) => {
     setIsLoading(true);
     try {
-      const [ov, pay] = await Promise.all([
+      const [ov, pay, pk] = await Promise.all([
         parentApi.getChildOverview(childId),
         parentApi.getChildPayments(childId),
+        parentApi.getChildPickups(childId).catch(() => []),
       ]);
       setOverview(ov);
       setPayments(pay);
+      setPickups(pk);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleCancelPickup = async (pickupId: string) => {
+    if (!activeChild) return;
+    try {
+      await parentApi.cancelChildPickup(activeChild.id, pickupId);
+      setPickups((prev) => prev.filter((p) => p.id !== pickupId));
+      toast.info(t('pickup.cancelled'));
+    } catch {
+      toast.error(t('pickup.cancelError'));
     }
   };
 
@@ -89,6 +107,13 @@ export const ParentOverviewPage: React.FC = () => {
         </div>
 
         <div className="page-hero-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setIsPickupModalOpen(true)}
+          >
+            🚗 {t('pickup.addBtn')}
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -243,6 +268,12 @@ export const ParentOverviewPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          <ParentPickupsCard
+            pickups={pickups}
+            onOpenCreate={() => setIsPickupModalOpen(true)}
+            onCancelPickup={(id) => void handleCancelPickup(id)}
+          />
         </div>
       </div>
 
@@ -252,6 +283,14 @@ export const ParentOverviewPage: React.FC = () => {
         childName={activeChild.fullName}
         onClose={() => setIsAbsenceModalOpen(false)}
         onSuccess={() => void loadChildData(activeChild.id)}
+      />
+
+      <PickupAuthorizationModal
+        isOpen={isPickupModalOpen}
+        onClose={() => setIsPickupModalOpen(false)}
+        childId={activeChild.id}
+        childName={activeChild.fullName}
+        onCreated={(rec) => setPickups((prev) => [rec, ...prev])}
       />
     </div>
   );

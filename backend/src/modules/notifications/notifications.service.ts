@@ -1,6 +1,7 @@
 import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
 import { buildPhoneVariants } from '../../common/utils/phone.js';
+import { telegramService } from '../telegram/telegram.service.js';
 
 const ROLE_NOTIF_ALIASES: Record<string, string[]> = {
   director: ['director', 'direktor'],
@@ -137,8 +138,10 @@ export const notificationsService = {
     userId?: string;
     childId?: string;
     category?: string;
+    skipTelegram?: boolean;
+    photoUrl?: string;
   }) {
-    return prisma.notification.create({
+    const created = await prisma.notification.create({
       data: {
         tenantId,
         title: input.title,
@@ -151,6 +154,28 @@ export const notificationsService = {
         category: input.category,
       },
     });
+
+    if (!input.skipTelegram && telegramService.isConfigured()) {
+      try {
+        const chatIds = await telegramService.findChatIdsForTarget(tenantId, {
+          userId: input.userId,
+          targetRole: input.targetRole,
+        });
+        if (chatIds.length > 0) {
+          await telegramService.relayNotificationToChats(tenantId, chatIds, {
+            title: input.title,
+            message: input.message,
+            type: input.type,
+            link: input.link,
+            photoUrl: input.photoUrl,
+          });
+        }
+      } catch (err) {
+        console.error('[Notification->Telegram] Relay error:', err);
+      }
+    }
+
+    return created;
   },
 
   async notifyChildParents(
@@ -162,6 +187,8 @@ export const notificationsService = {
       type?: 'info' | 'warning' | 'success' | 'danger';
       link?: string;
       category?: 'attendance' | 'medical' | 'payment' | 'system';
+      skipTelegram?: boolean;
+      photoUrl?: string;
     }
   ): Promise<number> {
     const child = await prisma.child.findFirst({
@@ -180,37 +207,58 @@ export const notificationsService = {
         }
       }
     }
-    if (phoneSet.size === 0) return 0;
 
-    const parentUsers = await prisma.user.findMany({
-      where: {
-        tenantId,
-        deletedAt: null,
-        status: 'active',
-        phone: { in: Array.from(phoneSet) },
-        role: { slug: { in: ['parent', 'ota_ona'] } },
-      },
-      select: { id: true },
-    });
+    let webCount = 0;
+    if (phoneSet.size > 0) {
+      const parentUsers = await prisma.user.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          status: 'active',
+          phone: { in: Array.from(phoneSet) },
+          role: { slug: { in: ['parent', 'ota_ona'] } },
+        },
+        select: { id: true },
+      });
 
-    const uniqueUserIds = Array.from(new Set(parentUsers.map((u) => u.id)));
-    if (uniqueUserIds.length === 0) return 0;
+      const uniqueUserIds = Array.from(new Set(parentUsers.map((u) => u.id)));
+      if (uniqueUserIds.length > 0) {
+        await prisma.notification.createMany({
+          data: uniqueUserIds.map((userId) => ({
+            tenantId,
+            userId,
+            childId,
+            category: input.category || 'system',
+            targetRole: 'parent',
+            title: input.title,
+            message: input.message,
+            type: input.type || 'info',
+            link: input.link || '/parent',
+          })),
+        });
+        webCount = uniqueUserIds.length;
+      }
+    }
 
-    await prisma.notification.createMany({
-      data: uniqueUserIds.map((userId) => ({
-        tenantId,
-        userId,
-        childId,
-        category: input.category || 'system',
-        targetRole: 'parent',
-        title: input.title,
-        message: input.message,
-        type: input.type || 'info',
-        link: input.link || '/parent',
-      })),
-    });
+    let tgDelivered = 0;
+    if (!input.skipTelegram && telegramService.isConfigured()) {
+      try {
+        const chatIds = await telegramService.findChatIdsForChildParents(tenantId, childId);
+        if (chatIds.length > 0) {
+          tgDelivered = await telegramService.relayNotificationToChats(tenantId, chatIds, {
+            title: input.title,
+            message: input.message,
+            type: input.type,
+            link: input.link || '/parent',
+            photoUrl: input.photoUrl,
+          });
+        }
+      } catch (err) {
+        console.error('[NotifyParents->Telegram] Relay error:', err);
+      }
+    }
 
-    return uniqueUserIds.length;
+    return webCount > 0 ? webCount : tgDelivered;
   },
 };
 

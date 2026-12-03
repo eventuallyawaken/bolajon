@@ -5,6 +5,7 @@ import { AttendanceToggle } from './AttendanceToggle';
 interface AttendanceTableProps {
   records: AttendanceRecord[];
   onTogglePresence: (id: string, isPresent: boolean) => void;
+  onUpdateStatus?: (id: string, status: 'present' | 'absent' | 'late' | 'excused') => void;
   onUpdateTemperature: (id: string, temp: number) => void;
   onUpdateHealthStatus: (id: string, status: HealthStatus) => void;
   onUpdateNotes: (id: string, notes: string) => void;
@@ -13,6 +14,7 @@ interface AttendanceTableProps {
 export const AttendanceTable: React.FC<AttendanceTableProps> = ({
   records,
   onTogglePresence,
+  onUpdateStatus,
   onUpdateTemperature,
   onUpdateHealthStatus,
   onUpdateNotes,
@@ -61,13 +63,60 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                       <span className="text-muted" style={{ fontSize: 11.5 }}>
                         {r.groupName}
                       </span>
+                      {((r.allergies && r.allergies.length > 0) || (r.dislikedFoods && r.dislikedFoods.length > 0) || r.foodNote) && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          {r.allergies && r.allergies.length > 0 && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: 9999,
+                                background: '#fee2e2',
+                                color: '#b91c1c',
+                              }}
+                            >
+                              🚨 Allergiya: {r.allergies.join(', ')}
+                            </span>
+                          )}
+                          {r.dislikedFoods && r.dislikedFoods.length > 0 && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: 9999,
+                                background: '#fef3c7',
+                                color: '#b45309',
+                              }}
+                              title={r.foodNote || undefined}
+                            >
+                              ⚠️ Yoqtirmaydi: {r.dislikedFoods.join(', ')}
+                            </span>
+                          )}
+                          {r.foodNote && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 600,
+                                padding: '2px 7px',
+                                borderRadius: 9999,
+                                background: '#f1f5f9',
+                                color: '#475569',
+                              }}
+                            >
+                              📝 {r.foodNote}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </td>
 
                 {/* Davomat toggle switch (Rasm 2 dagi galochkali etalon switch) */}
                 <td>
-                  <div className="att-switch-cell">
+                  <div className="att-switch-cell" style={{ flexWrap: 'wrap', gap: 6 }}>
                     <AttendanceToggle
                       checked={r.isPresent}
                       onChange={(checked) => onTogglePresence(r.id, checked)}
@@ -78,6 +127,19 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                     >
                       {r.isPresent ? 'Keldi' : 'Kelmadi'}
                     </span>
+                    {!r.isPresent && onUpdateStatus && (
+                      <select
+                        className="med-status-select"
+                        style={{ padding: '2px 6px', fontSize: 11.5, height: 26 }}
+                        value={r.status === 'excused' ? 'excused' : 'absent'}
+                        onChange={(e) =>
+                          onUpdateStatus(r.id, e.target.value as 'absent' | 'excused')
+                        }
+                      >
+                        <option value="absent">Sababsiz</option>
+                        <option value="excused">Sababli (Kasal)</option>
+                      </select>
+                    )}
                   </div>
                 </td>
 

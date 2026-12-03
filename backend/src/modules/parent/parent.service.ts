@@ -1,6 +1,14 @@
 import { prisma } from '../../config/db.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors/AppError.js';
 import { buildPhoneVariants } from '../../common/utils/phone.js';
+import {
+  calculateChildMonthAdjustment,
+  extractBillingConfig,
+  resolveBillingMonth,
+} from '../payments/billing.service.js';
+import { notificationsService } from '../notifications/notifications.service.js';
+import { telegramService } from '../telegram/telegram.service.js';
+import { getTashkentNow } from '../telegram/telegram.formatters.js';
 
 export const parentService = {
   async findParentIdsByUser(tenantId: string, userId: string): Promise<{ ids: string[]; phone: string }> {
@@ -101,6 +109,9 @@ export const parentService = {
       const allergiesList = c.allergies
         ? c.allergies.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
+      const dislikedFoodsList = c.dislikedFoods
+        ? c.dislikedFoods.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
       const vaccinations = c.medicalRecords
         .filter((m) => m.recordType === 'vaccination')
         .map((m) => ({
@@ -129,6 +140,8 @@ export const parentService = {
         branchId: c.branchId,
         branchName: c.branch.name,
         allergies: allergiesList,
+        dislikedFoods: dislikedFoodsList,
+        foodNote: c.foodNote || '',
         medicalNotes: c.medicalNotes || '',
         monthlyFee: Number(c.monthlyFee),
         emergencyPhone: c.branch.phone,
@@ -300,6 +313,21 @@ export const parentService = {
       return notif;
     });
 
+    if (telegramService.isConfigured()) {
+      const msgText = `${child.fullName} (${child.group.name}) — ${input.date}: ${input.reason} (${parentUser?.fullName || 'Ota-ona'})`;
+      for (const role of ['teacher', 'director', 'nurse'] as const) {
+        const chatIds = await telegramService.findChatIdsForTarget(tenantId, { targetRole: role });
+        if (chatIds.length > 0) {
+          await telegramService.relayNotificationToChats(tenantId, chatIds, {
+            title: 'Ota-onadan sababli kelmaslik xabarnomasi',
+            message: msgText,
+            type: 'warning',
+            link: '/attendance',
+          });
+        }
+      }
+    }
+
     return {
       id: created.id,
       childId: created.id,
@@ -369,6 +397,7 @@ export const parentService = {
     const transactionId = `TX-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${Math.floor(Math.random() * 9000) + 1000}`;
     const receiptNumber = `CHK-${now.getFullYear()}-${Math.floor(Math.random() * 9000) + 1000}`;
     const periodLabel = input.month?.trim() || `${input.periodStart} — ${input.periodEnd}`;
+    const billingMonth = resolveBillingMonth(periodLabel, input.periodStart);
     const digits = card.cardNumber.replace(/\D/g, '');
     const cardSnapshot = {
       cardType: card.cardType,
@@ -388,6 +417,7 @@ export const parentService = {
           cardSnapshot,
           transactionId,
           amount: BigInt(Math.round(input.amount)),
+          billingMonth,
           month: periodLabel,
           periodStart: input.periodStart,
           periodEnd: input.periodEnd,
@@ -430,6 +460,21 @@ export const parentService = {
       return payment;
     });
 
+    if (telegramService.isConfigured()) {
+      const staffMsg = `${child.fullName} (${child.group.name}) uchun ${Math.round(input.amount).toLocaleString()} so‘m (${periodLabel}) — ${card.bankName} (*${digits.slice(-4)}) kartasiga chek yuborildi.`;
+      for (const role of ['accountant', 'director'] as const) {
+        const chatIds = await telegramService.findChatIdsForTarget(tenantId, { targetRole: role });
+        if (chatIds.length > 0) {
+          await telegramService.relayNotificationToChats(tenantId, chatIds, {
+            title: 'Yangi to‘lov cheki tasdiqlashni kutmoqda',
+            message: staffMsg,
+            type: 'warning',
+            link: '/payments',
+          });
+        }
+      }
+    }
+
     return {
       id: created.id,
       receiptNumber: created.receiptNumber || created.transactionId,
@@ -449,17 +494,32 @@ export const parentService = {
   async getChildPayments(tenantId: string, userId: string, childId: string) {
     const child = await this.verifyChildAccess(tenantId, userId, childId);
 
-    const payments = await prisma.payment.findMany({
-      where: { tenantId, childId },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        child: {
-          include: {
-            parents: { include: { parent: true } },
+    const [payments, tenant] = await Promise.all([
+      prisma.payment.findMany({
+        where: { tenantId, childId, status: { not: 'settled' } },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          child: {
+            include: {
+              parents: { include: { parent: true } },
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { features: true } }),
+    ]);
+
+    const currentBillingMonth = new Date().toISOString().slice(0, 7);
+    const openAutoInvoice = payments.find((p) => p.isAutoInvoice && p.status === 'overdue');
+    const summaryMonth = openAutoInvoice?.billingMonth || currentBillingMonth;
+    const cfg = extractBillingConfig(tenant?.features);
+    const adj = await calculateChildMonthAdjustment(
+      tenantId,
+      child.id,
+      Number(child.monthlyFee),
+      summaryMonth,
+      cfg
+    );
 
     const overdueDebt = payments
       .filter((p) => p.status === 'overdue')
@@ -474,9 +534,19 @@ export const parentService = {
     return {
       balanceOverview: {
         monthlyFee: Number(child.monthlyFee),
+        payableAmount: overdueDebt > 0 ? overdueDebt : adj.finalAmount,
         debtAmount: overdueDebt,
         pendingAmount,
         lastPaymentDate: lastPaid?.paidAt ? lastPaid.paidAt.toISOString().slice(0, 10) : '-',
+        sickDaySummary: {
+          billingMonth: summaryMonth,
+          sickDayDeductionEnabled: cfg.sickDayDeductionEnabled,
+          sickDayDeductionMode: cfg.sickDayDeductionMode,
+          excusedDaysCount: adj.excusedDaysCount,
+          deductionPerDay: adj.deductionPerDay,
+          deductionAmount: adj.deductionAmount,
+          estimatedPayable: adj.finalAmount,
+        },
       },
       payments: payments.map((p) => ({
         id: p.id,
@@ -485,9 +555,16 @@ export const parentService = {
           ? p.paidAt.toISOString().slice(0, 16).replace('T', ' ')
           : p.createdAt.toISOString().slice(0, 16).replace('T', ' '),
         month: p.month,
+        billingMonth: p.billingMonth || undefined,
+        isAutoInvoice: p.isAutoInvoice,
         periodStart: p.periodStart || undefined,
         periodEnd: p.periodEnd || undefined,
         amount: Number(p.amount),
+        baseAmount: p.baseAmount !== null ? Number(p.baseAmount) : undefined,
+        excusedDaysCount: p.excusedDaysCount || 0,
+        deductionPerDay: Number(p.deductionPerDay || 0),
+        deductionAmount: Number(p.deductionAmount || 0),
+        deductionReason: p.deductionReason || undefined,
         method: p.method.toUpperCase(),
         status: p.status.toUpperCase(),
         payerName: p.child.parents[0]?.parent?.fullName || 'Ota-ona',
@@ -509,7 +586,7 @@ export const parentService = {
       branchId = kids[0]?.branchId;
     }
 
-    const menus = await prisma.dailyMenu.findMany({
+    let menus = await prisma.dailyMenu.findMany({
       where: {
         tenantId,
         ...(branchId ? { branchId } : {}),
@@ -521,6 +598,19 @@ export const parentService = {
       },
       orderBy: { createdAt: 'asc' },
     });
+
+    // Tenant-wide fallback if child's branch doesn't have its own menus yet
+    if (menus.length === 0 && branchId) {
+      menus = await prisma.dailyMenu.findMany({
+        where: { tenantId },
+        include: {
+          ingredients: {
+            include: { item: { select: { name: true } } },
+          },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+    }
 
     return menus.map((m) => ({
       id: m.id,
@@ -535,5 +625,186 @@ export const parentService = {
         unit: ing.unit,
       })),
     }));
+  },
+
+  async updateChildPreferences(
+    tenantId: string,
+    userId: string,
+    childId: string,
+    input: { allergies?: string; dislikedFoods?: string; foodNote?: string }
+  ) {
+    const child = await this.verifyChildAccess(tenantId, userId, childId);
+
+    const updated = await prisma.child.update({
+      where: { id: child.id },
+      data: {
+        ...(input.allergies !== undefined ? { allergies: input.allergies.trim() } : {}),
+        ...(input.dislikedFoods !== undefined ? { dislikedFoods: input.dislikedFoods.trim() } : {}),
+        ...(input.foodNote !== undefined ? { foodNote: input.foodNote.trim() } : {}),
+      },
+    });
+
+    const parts: string[] = [];
+    if (updated.allergies) parts.push(`Allergiya: ${updated.allergies}`);
+    if (updated.dislikedFoods) parts.push(`Yoqtirmaydi: ${updated.dislikedFoods}`);
+    if (updated.foodNote) parts.push(`Izoh: ${updated.foodNote}`);
+    const summaryText = parts.length > 0 ? parts.join(' | ') : 'Cheklovlar tozalandi';
+
+    for (const targetRole of ['teacher', 'accountant', 'nurse'] as const) {
+      await notificationsService.createNotification(tenantId, {
+        title: `Ovqatlanish va allergiya yangilandi: ${child.fullName}`,
+        message: `${child.fullName} (${child.group.name}) — ${summaryText}`,
+        type: updated.allergies ? 'warning' : 'info',
+        targetRole,
+        childId: child.id,
+        category: 'medical',
+        link: targetRole === 'accountant' ? '/warehouse' : '/attendance',
+      });
+    }
+
+    return {
+      id: updated.id,
+      allergies: updated.allergies
+        ? updated.allergies.split(',').map((s) => s.trim()).filter(Boolean)
+        : [],
+      dislikedFoods: updated.dislikedFoods
+        ? updated.dislikedFoods.split(',').map((s) => s.trim()).filter(Boolean)
+        : [],
+      foodNote: updated.foodNote || '',
+    };
+  },
+
+  async getChildPickups(tenantId: string, userId: string, childId: string, date?: string) {
+    await this.verifyChildAccess(tenantId, userId, childId);
+
+    const items = await prisma.pickupAuthorization.findMany({
+      where: {
+        tenantId,
+        childId,
+        ...(date ? { pickupDate: date } : {}),
+        status: { not: 'cancelled' },
+      },
+      orderBy: [{ pickupDate: 'desc' }, { createdAt: 'desc' }],
+      take: 30,
+    });
+
+    return items.map((p) => ({
+      id: p.id,
+      childId: p.childId,
+      personName: p.personName,
+      relation: p.relation,
+      phone: p.phone,
+      passportInfo: p.passportInfo || '',
+      photoUrl: p.photoUrl || '',
+      pickupDate: p.pickupDate,
+      expectedTime: p.expectedTime || '',
+      notes: p.notes || '',
+      status: p.status,
+      confirmedByName: p.confirmedByName || '',
+      pickedUpAt: p.pickedUpAt ? p.pickedUpAt.toISOString() : undefined,
+      createdAt: p.createdAt.toISOString(),
+    }));
+  },
+
+  async createChildPickup(
+    tenantId: string,
+    userId: string,
+    childId: string,
+    input: {
+      personName: string;
+      relation: string;
+      phone: string;
+      passportInfo?: string;
+      photoUrl?: string;
+      pickupDate?: string;
+      expectedTime?: string;
+      notes?: string;
+    }
+  ) {
+    const child = await this.verifyChildAccess(tenantId, userId, childId);
+    const parentUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true },
+    });
+    const pickupDate = input.pickupDate || getTashkentNow().dateStr;
+
+    const created = await prisma.pickupAuthorization.create({
+      data: {
+        tenantId,
+        childId: child.id,
+        createdByUserId: userId,
+        personName: input.personName,
+        relation: input.relation,
+        phone: input.phone,
+        passportInfo: input.passportInfo || null,
+        photoUrl: input.photoUrl || null,
+        pickupDate,
+        expectedTime: input.expectedTime || null,
+        notes: input.notes || null,
+        status: 'active',
+      },
+    });
+
+    const detailLine = [
+      `${child.fullName} (${child.group.name}) — ${pickupDate}${input.expectedTime ? ` (${input.expectedTime})` : ''}`,
+      `Olib ketuvchi: ${input.personName} (${input.relation}), tel: ${input.phone}`,
+      input.passportInfo ? `Pasport: ${input.passportInfo}` : '',
+      input.notes ? `Izoh: ${input.notes}` : '',
+      `Yubordi: ${parentUser?.fullName || 'Ota-ona'}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    for (const targetRole of ['teacher', 'director'] as const) {
+      await notificationsService.createNotification(tenantId, {
+        title: `Olib ketish xabari: ${child.fullName}`,
+        message: detailLine,
+        type: 'info',
+        targetRole,
+        childId: child.id,
+        category: 'attendance',
+        link: '/attendance',
+        photoUrl: created.photoUrl || undefined,
+      });
+    }
+
+    return {
+      id: created.id,
+      childId: created.childId,
+      personName: created.personName,
+      relation: created.relation,
+      phone: created.phone,
+      passportInfo: created.passportInfo || '',
+      photoUrl: created.photoUrl || '',
+      pickupDate: created.pickupDate,
+      expectedTime: created.expectedTime || '',
+      notes: created.notes || '',
+      status: created.status,
+      createdAt: created.createdAt.toISOString(),
+    };
+  },
+
+  async cancelChildPickup(
+    tenantId: string,
+    userId: string,
+    childId: string,
+    pickupId: string
+  ) {
+    await this.verifyChildAccess(tenantId, userId, childId);
+
+    const existing = await prisma.pickupAuthorization.findFirst({
+      where: { id: pickupId, tenantId, childId },
+    });
+    if (!existing) throw new NotFoundError('Ruxsatnoma topilmadi');
+    if (existing.status === 'picked_up') {
+      throw new BadRequestError('Allaqachon topshirilgan ruxsatnomani bekor qilib bo‘lmaydi');
+    }
+
+    await prisma.pickupAuthorization.update({
+      where: { id: existing.id },
+      data: { status: 'cancelled' },
+    });
+
+    return { id: existing.id, status: 'cancelled' };
   },
 };

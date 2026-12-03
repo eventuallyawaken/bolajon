@@ -2,10 +2,10 @@ import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
-import type { ChildInfo } from '../types';
+import type { ParentChild } from '../types';
 
 interface ChildSelectorPillProps {
-  childrenList: ChildInfo[];
+  childrenList: ParentChild[];
   selectedChildId: string;
   onSelectChild: (id: string) => void;
 }

@@ -10,6 +10,8 @@ import {
   childAttendanceHistorySchema,
   absenceNoticeSchema,
   submitReceiptSchema,
+  updateChildPreferencesSchema,
+  createPickupSchema,
 } from './parent.schema.js';
 
 const router = Router();
@@ -35,6 +37,18 @@ router.post(
   validate(absenceNoticeSchema),
   parentController.submitAbsenceNotice
 );
+router.patch(
+  '/children/:childId/preferences',
+  validate(updateChildPreferencesSchema),
+  parentController.updateChildPreferences
+);
+router.get('/children/:childId/pickups', validate(childIdParamSchema), parentController.getChildPickups);
+router.post(
+  '/children/:childId/pickups',
+  validate(createPickupSchema),
+  parentController.createChildPickup
+);
+router.delete('/children/:childId/pickups/:pickupId', parentController.cancelChildPickup);
 router.get('/menu', parentController.getMenu);
 
 export default router;

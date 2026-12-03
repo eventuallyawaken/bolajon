@@ -2,285 +2,175 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
-  TouchableOpacity,
   Alert,
+  TouchableOpacity,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Server } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
 import { z } from 'zod';
+import { Server, WifiOff } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
+import {
+  useAuthStore,
+  getDefaultRouteForRole,
+  type UserRole,
+} from '../../../shared/store/useAuthStore';
 import { useServerConfig } from '../../../shared/config/serverConfig';
-import { useAuthStore } from '../../../shared/store/useAuthStore';
-import { extractApiError } from '../../../shared/api/http';
 import { authApi } from '../api';
-import { Button } from '../../../shared/ui/Button';
+import { extractApiError } from '../../../shared/api/http';
 import { Input } from '../../../shared/ui/Input';
+import { Button } from '../../../shared/ui/Button';
 import { ThemeToggle } from '../../../shared/ui/ThemeToggle';
 import { ServerConfigModal } from '../components/ServerConfigModal';
 import { QuickAccountsCard } from '../components/QuickAccountsCard';
 
 const loginSchema = z.object({
-  phone: z.string().min(9, 'Telefon raqamini to‘liq kiriting'),
+  identifier: z.string().trim().min(3, 'Login, telefon raqam yoki emailni kiriting'),
   password: z.string().min(6, 'Parol kamida 6 belgidan iborat bo‘lishi kerak'),
 });
 
 export const LoginScreen: React.FC = () => {
   const router = useRouter();
   const c = useThemeColors();
-  const { apiUrl, useMock } = useServerConfig();
   const { setAuth, loginAsDemo } = useAuthStore();
-
-  const [phone, setPhone] = useState('+998 ');
+  const { apiUrl, useMock } = useServerConfig();
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string }>({});
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<{ phone?: string; password?: string }>({});
-  const [serverModalOpen, setServerModalOpen] = useState(false);
+  const [serverModalVisible, setServerModalVisible] = useState(false);
 
-  const handlePhoneChange = (val: string) => {
-    setPhone(!val.startsWith('+998') ? '+998 ' : val);
-    if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
-  };
-
-  const handleLogin = async () => {
-    const result = loginSchema.safeParse({ phone: phone.trim(), password });
-    if (!result.success) {
-      const fieldErrors: { phone?: string; password?: string } = {};
-      result.error.issues.forEach((issue) => {
-        if (issue.path[0] === 'phone') fieldErrors.phone = issue.message;
-        if (issue.path[0] === 'password') fieldErrors.password = issue.message;
-      });
-      setErrors(fieldErrors);
+  const onSubmit = async () => {
+    const parsed = loginSchema.safeParse({ identifier, password });
+    if (!parsed.success) {
+      const errs: { identifier?: string; password?: string } = {};
+      for (const issue of parsed.error.issues) {
+        if (issue.path[0] === 'identifier') errs.identifier = issue.message;
+        if (issue.path[0] === 'password') errs.password = issue.message;
+      }
+      setFieldErrors(errs);
       return;
     }
-
+    setFieldErrors({});
     setLoading(true);
     try {
-      const res = await authApi.login({ phone, password });
-      await setAuth(res.user, res.token, res.refreshToken);
-      if (res.user.role === 'teacher') {
-        router.replace('/(teacher)/attendance');
-      } else {
-        router.replace('/(parent)/home');
+      if (useMock) {
+        const val = parsed.data.identifier.toLowerCase();
+        let demoRole: UserRole = 'parent';
+        if (val.includes('123 45 67') || val.includes('direk')) demoRole = 'director';
+        else if (val.includes('345 67 89') || val.includes('hisob')) demoRole = 'accountant';
+        else if (val.includes('456 78 90') || val.includes('hamsh')) demoRole = 'nurse';
+        else if (val.includes('oshpaz') || val.includes('chef')) demoRole = 'chef';
+        else if (val.includes('qorovul') || val.includes('guard')) demoRole = 'guard';
+        else if (val.includes('234 11 22') || val.includes('tarbi')) demoRole = 'teacher';
+        await loginAsDemo(demoRole);
+        router.replace(getDefaultRouteForRole(demoRole) as any);
+        return;
       }
-    } catch (err) {
-      Alert.alert('Kirish xatosi', extractApiError(err, 'Telefon raqam yoki maxfiy parol noto‘g‘ri'));
+
+      const res = await authApi.login({
+        identifier: parsed.data.identifier,
+        password: parsed.data.password,
+      });
+      await setAuth(res.user, res.token, res.refreshToken || null);
+      router.replace(getDefaultRouteForRole(res.user.role) as any);
+    } catch (error) {
+      Alert.alert('Kirishda xatolik', extractApiError(error));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickAccount = async (demoRole: 'parent' | 'teacher', presetPhone: string) => {
+  const handleQuickAccount = async (role: UserRole, presetId: string) => {
     if (useMock) {
       setLoading(true);
-      await loginAsDemo(demoRole);
+      await loginAsDemo(role);
       setLoading(false);
-      router.replace(demoRole === 'teacher' ? '/(teacher)/attendance' : '/(parent)/home');
+      router.replace(getDefaultRouteForRole(role) as any);
       return;
     }
-    setPhone(presetPhone);
+    setIdentifier(presetId);
     setPassword('Password123!');
-    setErrors({});
+    setFieldErrors({});
   };
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.topBar}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.topRow}>
             <TouchableOpacity
+              onPress={() => setServerModalVisible(true)}
               style={[styles.serverPill, { backgroundColor: c.surface, borderColor: c.borderLight }]}
-              onPress={() => setServerModalOpen(true)}
-              activeOpacity={0.75}
             >
-              <View style={[styles.statusDot, { backgroundColor: useMock ? c.warning : c.success }]} />
-              <Server size={13} color={c.textSecondary} />
-              <Text style={[styles.serverText, { color: c.textSecondary }]} numberOfLines={1}>
-                {useMock ? 'Demo rejim' : apiUrl.replace(/^https?:\/\//, '')}
+              {useMock ? <WifiOff size={14} color={c.warning} /> : <Server size={14} color={c.primary} />}
+              <Text style={[styles.serverPillText, { color: c.textSecondary }]} numberOfLines={1}>
+                {useMock ? 'Offline Demo' : apiUrl.replace(/^https?:\/\//, '').slice(0, 26)}
               </Text>
             </TouchableOpacity>
-
             <ThemeToggle />
           </View>
 
-          <View style={styles.header}>
-            <View style={[styles.logoBadge, { backgroundColor: c.primary, shadowColor: c.primary }]}>
-              <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M12 2L2 7l10 5 10-5-10-5z"
-                  stroke="#FFFFFF"
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <Path
-                  d="M2 17l10 5 10-5"
-                  stroke="#FFFFFF"
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <Path
-                  d="M2 12l10 5 10-5"
-                  stroke="#FFFFFF"
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
+          <View style={styles.brandSection}>
+            <View style={[styles.logoBox, { backgroundColor: c.primary }]}>
+              <Text style={styles.logoIconText}>B</Text>
             </View>
-            <Text style={[styles.brandTitle, { color: c.textPrimary }]}>Bolajon ERP</Text>
-            <Text style={[styles.brandSubtitle, { color: c.textSecondary }]}>
-              Bog‘cha boshqaruvi va ota-onalar platformasi
+            <Text style={[styles.appName, { color: c.textPrimary }]}>Bolajon ERP</Text>
+            <Text style={[styles.tagline, { color: c.textSecondary }]}>
+              Xodimlar va ota-onalar uchun yagona mobil kabinet
             </Text>
           </View>
 
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: c.surface, borderColor: c.borderLight, shadowColor: c.shadow },
-            ]}
-          >
-            <Text style={[styles.formTitle, { color: c.textPrimary }]}>Tizimga kirish</Text>
-            <Text style={[styles.formDesc, { color: c.textMuted }]}>
-              Ro‘yxatdan o‘tgan telefon raqam va parolingizni kiriting
-            </Text>
+          <View style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
+            <Text style={[styles.cardTitle, { color: c.textPrimary }]}>Tizimga kirish</Text>
 
             <Input
-              label="Telefon raqam"
-              value={phone}
-              onChangeText={handlePhoneChange}
-              placeholder="+998 90 123 45 67"
-              keyboardType="phone-pad"
-              error={errors.phone}
+              label="Login, telefon raqam yoki email"
+              placeholder="Masalan: ahadjon yoki +998 90 123 45 67"
               autoCapitalize="none"
+              autoCorrect={false}
+              value={identifier}
+              onChangeText={setIdentifier}
+              error={fieldErrors.identifier}
             />
 
             <Input
-              label="Maxfiy parol"
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-              }}
+              label="Parol"
               placeholder="••••••••"
               isPassword
-              error={errors.password}
+              value={password}
+              onChangeText={setPassword}
+              error={fieldErrors.password}
             />
 
-            <Button
-              title={loading ? 'Tekshirilmoqda...' : 'Tizimga kirish'}
-              onPress={handleLogin}
-              loading={loading}
-              style={styles.loginBtn}
-            />
+            <Button title="Kirish" onPress={onSubmit} loading={loading} size="lg" style={{ marginTop: spacing.xs }} />
           </View>
 
           <QuickAccountsCard useMock={useMock} onSelect={handleQuickAccount} />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <ServerConfigModal visible={serverModalOpen} onClose={() => setServerModalOpen(false)} />
+      <ServerConfigModal visible={serverModalVisible} onClose={() => setServerModalVisible(false)} />
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-  },
-  serverPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    maxWidth: '75%',
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  serverText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  logoBadge: {
-    width: 58,
-    height: 58,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  brandTitle: {
-    fontSize: typography.title,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  brandSubtitle: {
-    fontSize: typography.sm,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  card: {
-    borderRadius: radius.xl,
-    padding: spacing.xl,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 2,
-    marginBottom: spacing.xl,
-  },
-  formTitle: {
-    fontSize: typography.lg,
-    fontWeight: '700',
-  },
-  formDesc: {
-    fontSize: typography.xs,
-    marginTop: 2,
-    marginBottom: spacing.md,
-  },
-  loginBtn: {
-    marginTop: spacing.sm,
-  },
+  safeArea: { flex: 1 },
+  scrollContent: { flexGrow: 1, padding: spacing.lg, justifyContent: 'center' },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md, gap: spacing.sm },
+  serverPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.full, borderWidth: 1, maxWidth: '72%' },
+  serverPillText: { fontSize: 11, fontWeight: '600' },
+  brandSection: { alignItems: 'center', marginBottom: spacing.xl },
+  logoBox: { width: 64, height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
+  logoIconText: { fontSize: 32, fontWeight: '800', color: '#FFFFFF' },
+  appName: { fontSize: typography.xxl, fontWeight: '800', letterSpacing: -0.5 },
+  tagline: { fontSize: typography.sm, marginTop: 4, textAlign: 'center' },
+  formCard: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.xl, marginBottom: spacing.lg },
+  cardTitle: { fontSize: typography.lg, fontWeight: '700', marginBottom: spacing.md },
 });

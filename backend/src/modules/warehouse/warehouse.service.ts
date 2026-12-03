@@ -1,5 +1,98 @@
 import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
+import { notificationsService } from '../notifications/notifications.service.js';
+
+function formatMenuItem(m: {
+  id: string;
+  branchId: string;
+  mealType: string;
+  dishName: string;
+  description: string | null;
+  calories: string | null;
+  time: string | null;
+  ingredients: Array<{
+    warehouseItemId: string;
+    amountPerChild: number;
+    unit: string;
+    item: { name: string };
+  }>;
+}) {
+  return {
+    id: m.id,
+    branchId: m.branchId,
+    mealType: m.mealType,
+    dishName: m.dishName,
+    description: m.description || '',
+    calories: m.calories || '',
+    time: m.time || '',
+    ingredients: m.ingredients.map((ing) => ({
+      productId: ing.warehouseItemId,
+      productName: ing.item.name,
+      amountPerChild: ing.amountPerChild,
+      unit: ing.unit,
+    })),
+  };
+}
+
+function splitListField(val?: string | null): string[] {
+  return val
+    ? val
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
+async function notifyParentsOfMenuUpdate(
+  tenantId: string,
+  branchId: string,
+  menu: ReturnType<typeof formatMenuItem>,
+  isNew: boolean
+) {
+  const children = await prisma.child.findMany({
+    where: { tenantId, branchId, deletedAt: null, status: 'active' },
+    select: { id: true, fullName: true, allergies: true, dislikedFoods: true },
+  });
+
+  const haystack = [
+    menu.dishName,
+    menu.description,
+    ...menu.ingredients.map((i) => i.productName),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  for (const child of children) {
+    const matchedAllergies = splitListField(child.allergies).filter((a) =>
+      haystack.includes(a.toLowerCase())
+    );
+    const matchedDislikes = splitListField(child.dislikedFoods).filter((d) =>
+      haystack.includes(d.toLowerCase())
+    );
+
+    const warnParts: string[] = [];
+    if (matchedAllergies.length > 0) {
+      warnParts.push(`🚨 Allergiya mosligi: ${matchedAllergies.join(', ')}`);
+    }
+    if (matchedDislikes.length > 0) {
+      warnParts.push(`⚠️ Yoqtirmaydigan mahsulot: ${matchedDislikes.join(', ')}`);
+    }
+
+    const ingredientsText = menu.ingredients.length
+      ? ` Tarkib: ${menu.ingredients.map((i) => i.productName).join(', ')}.`
+      : '';
+
+    await notificationsService.notifyChildParents(tenantId, child.id, {
+      title: isNew
+        ? `Yangi taomnoma: ${menu.mealType} — ${menu.dishName}`
+        : `Taomnoma yangilandi: ${menu.dishName}`,
+      message: `${menu.time ? `Soat ${menu.time} | ` : ''}${menu.dishName}.${ingredientsText}${warnParts.length ? `\n${warnParts.join(' | ')}` : ''}`,
+      type: matchedAllergies.length > 0 ? 'warning' : 'info',
+      link: '/parent/menu',
+      category: 'system',
+    });
+  }
+}
 
 export const formatActionTime = (d: Date = new Date()): string => {
   const year = d.getFullYear();
@@ -162,20 +255,7 @@ export const warehouseService = {
       orderBy: { createdAt: 'asc' },
     });
 
-    return menus.map((m) => ({
-      id: m.id,
-      mealType: m.mealType,
-      dishName: m.dishName,
-      description: m.description || '',
-      calories: m.calories || '',
-      time: m.time || '',
-      ingredients: m.ingredients.map((ing) => ({
-        productId: ing.warehouseItemId,
-        productName: ing.item.name,
-        amountPerChild: ing.amountPerChild,
-        unit: ing.unit,
-      })),
-    }));
+    return menus.map(formatMenuItem);
   },
 
   async createMenuItem(tenantId: string, branchId: string | undefined, input: {
@@ -193,7 +273,7 @@ export const warehouseService = {
       targetBranchId = firstBranch.id;
     }
 
-    return prisma.dailyMenu.create({
+    const created = await prisma.dailyMenu.create({
       data: {
         tenantId,
         branchId: targetBranchId,
@@ -216,6 +296,12 @@ export const warehouseService = {
         },
       },
     });
+
+    const formatted = formatMenuItem(created);
+    await notifyParentsOfMenuUpdate(tenantId, targetBranchId, formatted, true).catch((err) => {
+      console.error('[WarehouseMenu->Notify] Create error:', err);
+    });
+    return formatted;
   },
 
   async updateMenuItem(tenantId: string, id: string, input: {
@@ -229,7 +315,7 @@ export const warehouseService = {
     const existing = await prisma.dailyMenu.findFirst({ where: { id, tenantId } });
     if (!existing) throw new NotFoundError('Taomnoma topilmadi');
 
-    return prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       await tx.menuIngredient.deleteMany({ where: { menuId: id } });
 
       return tx.dailyMenu.update({
@@ -255,6 +341,12 @@ export const warehouseService = {
         },
       });
     });
+
+    const formatted = formatMenuItem(updated);
+    await notifyParentsOfMenuUpdate(tenantId, updated.branchId, formatted, false).catch((err) => {
+      console.error('[WarehouseMenu->Notify] Update error:', err);
+    });
+    return formatted;
   },
 
   async deleteMenuItem(tenantId: string, id: string) {

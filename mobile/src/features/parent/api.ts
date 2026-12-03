@@ -1,119 +1,177 @@
-import { http, isMockMode } from '../../shared/api/http';
-import type {
-  ChildInfo,
-  ParentChildOverview,
-  MenuMeal,
-  ParentPaymentsData,
-} from './types';
+import { http } from '../../shared/api/http';
+import { useServerConfig } from '../../shared/config/serverConfig';
+import { mockParentMenu } from './mockMenu';
 import {
-  mockChildren,
-  mockTodayAttendance,
-  mockMonthStats,
-  mockWeeklyMenu,
-  mockPaymentsHistory,
-  mockBalanceOverview,
+  mockParentAttendance,
+  mockParentCards,
+  mockParentChildren,
+  mockParentOverview,
+  mockParentPayments,
+  mockParentPickups,
 } from './mock';
+import type {
+  CreatePickupInput,
+  ParentAttendanceHistory,
+  ParentChild,
+  ParentChildOverview,
+  ParentMenuMeal,
+  ParentPaymentCard,
+  ParentPaymentItem,
+  ParentPaymentsData,
+  PickupAuthorizationRecord,
+  SubmitReceiptInput,
+  UpdateFoodPreferencesInput,
+} from './types';
 
-function mapHealthStatus(raw?: string): 'HEALTHY' | 'FLU' | 'QUARANTINE' | 'OBSERVATION' {
-  const s = (raw || 'healthy').toLowerCase();
-  if (s === 'flu') return 'FLU';
-  if (s === 'quarantine') return 'QUARANTINE';
-  if (s === 'observation') return 'OBSERVATION';
-  return 'HEALTHY';
+function splitCsv(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.filter(Boolean).map(String);
+  if (typeof raw === 'string') {
+    return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+function mapChild(c: any): ParentChild {
+  return {
+    id: c.id,
+    fullName: c.fullName,
+    birthDate: c.birthDate || '',
+    gender: c.gender,
+    groupId: c.groupId || '',
+    groupName: c.groupName || 'Guruh',
+    branchId: c.branchId || '',
+    branchName: c.branchName || 'Asosiy filial',
+    allergies: splitCsv(c.allergies),
+    dislikedFoods: splitCsv(c.dislikedFoods),
+    foodNote: c.foodNote || '',
+    medicalNotes: c.medicalNotes || '',
+    monthlyFee: Number(c.monthlyFee ?? 1800000),
+    emergencyPhone: c.emergencyPhone || '',
+    teacherName: c.teacherName || 'Tarbiyachi',
+    teacherPhone: c.teacherPhone || '',
+    vaccinations: Array.isArray(c.vaccinations) ? c.vaccinations : [],
+    medicalRecords: Array.isArray(c.medicalRecords) ? c.medicalRecords : [],
+  };
 }
 
 export const parentApi = {
-  getChildren: async (): Promise<ChildInfo[]> => {
-    if (isMockMode()) {
-      return mockChildren;
-    }
-    const response = await http.get('/parent/children');
-    return response.data?.data || [];
+  async getChildren(): Promise<ParentChild[]> {
+    if (useServerConfig.getState().useMock) return mockParentChildren;
+    const res = await http.get('/parent/children');
+    const list: any[] = res.data?.data || [];
+    return list.map(mapChild);
   },
 
-  getChildOverview: async (childId: string, date?: string): Promise<ParentChildOverview> => {
-    if (isMockMode()) {
-      const att = mockTodayAttendance[childId] || mockTodayAttendance['child-1'];
-      const st = mockMonthStats[childId] || mockMonthStats['child-1'];
-      return {
-        childId,
-        date: date || new Date().toISOString().slice(0, 10),
-        todayAttendance: att,
-        monthStats: st,
-        latestNotification: {
-          id: 'demo-notice-1',
-          title: 'Bog‘cha ma’muriyatidan eslatma',
-          message: 'Ertaga soat 10:00 da ochiq mashg‘ulotlar kuni bo‘lib o‘tadi.',
-          type: 'info',
-          createdAt: new Date().toISOString(),
-        },
-      };
+  async getChildOverview(childId: string): Promise<ParentChildOverview> {
+    if (useServerConfig.getState().useMock) {
+      return mockParentOverview[childId] || mockParentOverview['child-1'];
     }
+    const res = await http.get(`/parent/children/${childId}/overview`);
+    return res.data.data;
+  },
 
-    const response = await http.get(`/parent/children/${childId}/overview`, {
-      params: date ? { date } : undefined,
+  async getChildAttendanceHistory(childId: string, month?: string): Promise<ParentAttendanceHistory> {
+    if (useServerConfig.getState().useMock) {
+      return mockParentAttendance[childId] || mockParentAttendance['child-1'];
+    }
+    const res = await http.get(`/parent/children/${childId}/attendance`, {
+      params: month ? { month } : undefined,
     });
-    const d = response.data?.data;
-
-    return {
-      childId: d.childId,
-      date: d.date,
-      todayAttendance: d.todayAttendance
-        ? {
-            childId: d.childId,
-            date: d.date,
-            status: (d.todayAttendance.status || 'PRESENT') as 'PRESENT' | 'LATE' | 'ABSENT',
-            checkInTime: d.todayAttendance.checkTime,
-            morningFilter: {
-              temperature: Number(d.todayAttendance.temperature ?? 36.6),
-              status: mapHealthStatus(d.todayAttendance.healthStatus),
-              checkedBy: d.todayAttendance.checkedBy || 'Tarbiyachi',
-              checkTime: d.todayAttendance.checkTime || '08:30',
-              note: d.todayAttendance.notes || undefined,
-            },
-            teacherNote: d.todayAttendance.notes || undefined,
-          }
-        : null,
-      monthStats: d.monthStats,
-      latestNotification: d.latestNotification || null,
-    };
+    return res.data.data;
   },
 
-  getMenu: async (childId?: string): Promise<MenuMeal[]> => {
-    if (isMockMode()) {
-      const firstDay = mockWeeklyMenu[0];
-      return firstDay.meals.map((m, idx) => ({
-        id: `mock-meal-${idx}`,
-        mealType: m.title,
-        dishName: m.items[0] || m.title,
-        description: m.items.slice(1).join(', '),
-        calories: `${m.calories} kkal`,
-        time: m.time,
-        ingredients: m.allergens.map((a) => ({ name: a, amountPerChild: 1, unit: 'porsiya' })),
-      }));
-    }
-
-    const response = await http.get('/parent/menu', {
+  async getMenu(childId?: string): Promise<ParentMenuMeal[]> {
+    if (useServerConfig.getState().useMock) return mockParentMenu;
+    const res = await http.get('/parent/menu', {
       params: childId ? { childId } : undefined,
     });
-    return response.data?.data || [];
+    return res.data?.data || [];
   },
 
-  getPayments: async (childId: string): Promise<ParentPaymentsData> => {
-    if (isMockMode()) {
-      const bal = mockBalanceOverview[childId] || mockBalanceOverview['child-1'];
-      const list = mockPaymentsHistory[childId] || mockPaymentsHistory['child-1'];
+  async getPayments(childId: string): Promise<ParentPaymentsData> {
+    if (useServerConfig.getState().useMock) {
+      return mockParentPayments[childId] || mockParentPayments['child-1'];
+    }
+    const res = await http.get(`/parent/children/${childId}/payments`);
+    return res.data.data;
+  },
+
+  async getPaymentCards(childId?: string): Promise<ParentPaymentCard[]> {
+    if (useServerConfig.getState().useMock) return mockParentCards;
+    const res = await http.get('/parent/payment-cards', {
+      params: childId ? { childId } : undefined,
+    });
+    return res.data?.data || [];
+  },
+
+  async submitReceipt(childId: string, input: SubmitReceiptInput): Promise<ParentPaymentItem> {
+    if (useServerConfig.getState().useMock) {
       return {
-        balanceOverview: {
-          monthlyFee: bal.monthlyFee,
-          debtAmount: bal.debtAmount,
-          lastPaymentDate: bal.lastPaymentDate,
-        },
-        payments: list,
+        id: `pay-${Date.now()}`,
+        receiptNumber: `CHK-${Date.now().toString().slice(-6)}`,
+        date: new Date().toISOString().slice(0, 10),
+        month: input.month || 'Joriy oy',
+        amount: input.amount,
+        method: 'Bank o‘tkazmasi',
+        status: 'pending',
+        payerName: 'Ota-ona',
+        childName: 'Farzand',
       };
     }
+    const res = await http.post(`/parent/children/${childId}/submit-receipt`, input);
+    return res.data.data;
+  },
 
-    const response = await http.get(`/parent/children/${childId}/payments`);
-    return response.data?.data;
+  async submitAbsenceNotice(childId: string, input: { date: string; reason: string }): Promise<void> {
+    if (useServerConfig.getState().useMock) return;
+    await http.post(`/parent/children/${childId}/absence-notice`, input);
+  },
+
+  async updateChildPreferences(
+    childId: string,
+    input: UpdateFoodPreferencesInput
+  ): Promise<{ id: string; allergies: string[]; dislikedFoods: string[]; foodNote: string }> {
+    if (useServerConfig.getState().useMock) {
+      return {
+        id: childId,
+        allergies: splitCsv(input.allergies),
+        dislikedFoods: splitCsv(input.dislikedFoods),
+        foodNote: input.foodNote || '',
+      };
+    }
+    const res = await http.patch(`/parent/children/${childId}/preferences`, input);
+    return res.data.data;
+  },
+
+  async getChildPickups(childId: string): Promise<PickupAuthorizationRecord[]> {
+    if (useServerConfig.getState().useMock) return mockParentPickups;
+    const res = await http.get(`/parent/children/${childId}/pickups`);
+    return res.data?.data || [];
+  },
+
+  async createChildPickup(childId: string, input: CreatePickupInput): Promise<PickupAuthorizationRecord> {
+    if (useServerConfig.getState().useMock) {
+      return {
+        id: `pk-${Date.now()}`,
+        childId,
+        personName: input.personName,
+        relation: input.relation,
+        phone: input.phone,
+        passportInfo: input.passportInfo || '',
+        photoUrl: input.photoUrl || '',
+        pickupDate: input.pickupDate || new Date().toISOString().slice(0, 10),
+        expectedTime: input.expectedTime || '',
+        notes: input.notes || '',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+    }
+    const res = await http.post(`/parent/children/${childId}/pickups`, input);
+    return res.data.data;
+  },
+
+  async cancelChildPickup(childId: string, pickupId: string): Promise<void> {
+    if (useServerConfig.getState().useMock) return;
+    await http.delete(`/parent/children/${childId}/pickups/${pickupId}`);
   },
 };

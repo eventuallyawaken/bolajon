@@ -1,41 +1,49 @@
-export interface ChildInfo {
+export interface ParentVaccination {
+  name: string;
+  date: string;
+  status: 'completed' | 'scheduled';
+}
+
+export interface ParentMedicalRecord {
+  id: string;
+  recordType: string;
+  description: string;
+  recordedByRole: string;
+  checkedAt: string;
+}
+
+export interface ParentChild {
   id: string;
   fullName: string;
   birthDate: string;
-  groupId?: string;
+  gender?: string;
+  groupId: string;
   groupName: string;
-  branchName?: string;
-  avatarUrl?: string;
-  bloodGroup?: string;
+  branchId: string;
+  branchName: string;
   allergies: string[];
-  medicalNotes?: string;
-  monthlyFee?: number;
-  vaccinations: Array<{ name: string; date: string; status: 'completed' | 'pending' }>;
+  dislikedFoods: string[];
+  foodNote: string;
+  medicalNotes: string;
+  monthlyFee: number;
   emergencyPhone: string;
   teacherName: string;
   teacherPhone: string;
+  vaccinations: ParentVaccination[];
+  medicalRecords?: ParentMedicalRecord[];
 }
 
-export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
-
-export interface MorningFilterResult {
+export interface ParentTodayAttendance {
+  status: string;
+  isPresent: boolean;
   temperature: number;
-  status: 'HEALTHY' | 'FLU' | 'QUARANTINE' | 'OBSERVATION';
+  healthStatus: string;
   checkedBy: string;
   checkTime: string;
-  note?: string;
+  notes: string;
 }
 
-export interface TodayAttendance {
-  childId: string;
-  date: string;
-  status: AttendanceStatus;
-  checkInTime?: string;
-  morningFilter: MorningFilterResult;
-  teacherNote?: string;
-}
-
-export interface AttendanceMonthStats {
+export interface ParentMonthStats {
   month: string;
   presentDays: number;
   lateDays: number;
@@ -54,60 +62,151 @@ export interface ParentNotice {
 export interface ParentChildOverview {
   childId: string;
   date: string;
-  todayAttendance: TodayAttendance | null;
-  monthStats: AttendanceMonthStats;
+  todayAttendance: ParentTodayAttendance | null;
+  monthStats: ParentMonthStats;
   latestNotification: ParentNotice | null;
 }
 
-export type MealType = 'BREAKFAST' | 'SECOND_BREAKFAST' | 'LUNCH' | 'AFTERNOON_SNACK' | 'DINNER';
-
-export interface MealItem {
-  type: MealType;
-  title: string;
-  time: string;
-  items: string[];
-  allergens: string[];
-  calories: number;
-}
-
-export interface DayMenu {
-  dayOfWeek: 'Dush' | 'Sesh' | 'Chor' | 'Pay' | 'Juma' | 'Shan';
-  dayName: string;
+export interface ParentAttendanceDayRecord {
+  id: string;
   date: string;
-  meals: MealItem[];
+  status: string;
+  isPresent: boolean;
+  temperature: number;
+  healthStatus: string;
+  checkedBy: string;
+  checkTime: string;
+  notes: string;
 }
 
-export interface MenuMeal {
+export interface ParentAttendanceHistory {
+  childId: string;
+  month: string;
+  summary: {
+    presentDays: number;
+    lateDays: number;
+    absentDays: number;
+    totalDays: number;
+  };
+  records: ParentAttendanceDayRecord[];
+}
+
+export interface ParentMenuIngredient {
+  name: string;
+  amountPerChild: number;
+  unit: string;
+}
+
+export interface ParentMenuMeal {
   id: string;
   mealType: string;
   dishName: string;
   description: string;
   calories: string;
   time: string;
-  ingredients: Array<{ name: string; amountPerChild: number; unit: string }>;
+  ingredients: ParentMenuIngredient[];
 }
 
-export interface PaymentItem {
+export interface ParentPaymentCard {
+  id: string;
+  cardType: string;
+  bankName: string;
+  cardNumber: string;
+  cardHolder: string;
+  note?: string;
+}
+
+export interface ParentPaymentItem {
   id: string;
   receiptNumber: string;
   date: string;
   month: string;
+  billingMonth?: string;
+  isAutoInvoice?: boolean;
+  periodStart?: string;
+  periodEnd?: string;
   amount: number;
+  baseAmount?: number;
+  excusedDaysCount?: number;
+  deductionPerDay?: number;
+  deductionAmount?: number;
+  deductionReason?: string;
   method: string;
-  status: 'PAID' | 'PENDING' | 'OVERDUE';
+  status: 'paid' | 'pending' | 'overdue' | 'rejected' | string;
   payerName: string;
   childName: string;
+  cardSnapshot?: {
+    cardType?: string;
+    bankName?: string;
+    cardHolder?: string;
+    last4?: string;
+    cardNumberMasked?: string;
+  };
+  receiptImageUrl?: string;
+  rejectionReason?: string;
 }
 
-export interface BalanceOverview {
-  currentBalance?: number;
-  monthlyFee: number;
-  debtAmount: number;
-  lastPaymentDate: string;
-  nextPaymentDeadline?: string;
+export interface ParentSickDaySummary {
+  billingMonth: string;
+  sickDayDeductionEnabled: boolean;
+  sickDayDeductionMode: 'auto_daily' | 'fixed_amount';
+  excusedDaysCount: number;
+  deductionPerDay: number;
+  deductionAmount: number;
+  estimatedPayable: number;
 }
 
 export interface ParentPaymentsData {
-  balanceOverview: BalanceOverview;
-  payments: PaymentItem[];
+  balanceOverview: {
+    monthlyFee: number;
+    payableAmount?: number;
+    debtAmount: number;
+    pendingAmount?: number;
+    lastPaymentDate: string;
+    sickDaySummary?: ParentSickDaySummary;
+  };
+  payments: ParentPaymentItem[];
+}
+
+export interface SubmitReceiptInput {
+  paymentCardId: string;
+  amount: number;
+  periodStart: string;
+  periodEnd: string;
+  month?: string;
+  receiptImage: string;
+}
+
+export interface PickupAuthorizationRecord {
+  id: string;
+  childId: string;
+  personName: string;
+  relation: string;
+  phone: string;
+  passportInfo: string;
+  photoUrl: string;
+  pickupDate: string;
+  expectedTime: string;
+  notes: string;
+  status: 'active' | 'picked_up' | 'cancelled' | string;
+  confirmedByName?: string;
+  pickedUpAt?: string;
+  createdAt: string;
+}
+
+export interface CreatePickupInput {
+  personName: string;
+  relation: string;
+  phone: string;
+  passportInfo?: string;
+  photoUrl?: string;
+  pickupDate?: string;
+  expectedTime?: string;
+  notes?: string;
+}
+
+export interface UpdateFoodPreferencesInput {
+  allergies?: string;
+  dislikedFoods?: string;
+  foodNote?: string;
 }

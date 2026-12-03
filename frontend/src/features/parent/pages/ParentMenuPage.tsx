@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
 import { useT } from '@/shared/i18n';
 import { parentApi } from '../api';
 import type { ParentMenuMeal } from '../types';
 import { useParentPortal } from '../context/ParentPortalContext';
+import { FoodPreferencesModal } from '../components/FoodPreferencesModal';
 
 export const ParentMenuPage: React.FC = () => {
   const { t } = useT();
-  const { activeChild } = useParentPortal();
+  const { activeChild, refreshChildren } = useParentPortal();
   const [meals, setMeals] = useState<ParentMenuMeal[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isPrefsModalOpen, setIsPrefsModalOpen] = useState(false);
 
   useEffect(() => {
     if (!activeChild?.id) return;
@@ -33,6 +36,19 @@ export const ParentMenuPage: React.FC = () => {
     return activeChild.allergies.filter((a) => haystack.includes(a.toLowerCase().trim()));
   };
 
+  const checkDislikedMatch = (meal: ParentMenuMeal): string[] => {
+    if (!activeChild?.dislikedFoods?.length) return [];
+    const haystack = [
+      meal.dishName,
+      meal.description,
+      ...meal.ingredients.map((i) => i.name),
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return activeChild.dislikedFoods.filter((d) => haystack.includes(d.toLowerCase().trim()));
+  };
+
   if (!activeChild) {
     return (
       <div className="card" style={{ padding: '48px 24px', textAlign: 'center' }}>
@@ -43,18 +59,49 @@ export const ParentMenuPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {activeChild.allergies.length > 0 && (
-        <div className="alert-box alert-box-danger">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-            <path d="M12 9v4" />
-            <path d="M12 17h.01" />
-          </svg>
-          <div>
-            <strong>{t('parent.allergyAlert')}</strong> {activeChild.allergies.join(', ')} ({activeChild.fullName})
+      {/* Food Preferences Banner (Allergies + Disliked Foods) */}
+      <div
+        className="card"
+        style={{
+          padding: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+            🍽 {t('parent.foodPrefsBannerTitle')} ({activeChild.fullName})
           </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 12.5 }}>
+            {activeChild.allergies.length > 0 ? (
+              <Badge variant="danger">
+                🚨 {t('parent.allergyAlert')} {activeChild.allergies.join(', ')}
+              </Badge>
+            ) : (
+              <Badge variant="default">Allergiya kiritilmagan</Badge>
+            )}
+            {activeChild.dislikedFoods?.length > 0 ? (
+              <Badge variant="warning">
+                ⚠️ {t('parent.dislikedShortLabel')}: {activeChild.dislikedFoods.join(', ')}
+              </Badge>
+            ) : (
+              <Badge variant="default">{t('parent.dislikedNone')}</Badge>
+            )}
+          </div>
+          {activeChild.foodNote && (
+            <div className="text-muted" style={{ fontSize: 12 }}>
+              📝 {activeChild.foodNote}
+            </div>
+          )}
         </div>
-      )}
+
+        <Button type="button" variant="outline" size="sm" onClick={() => setIsPrefsModalOpen(true)}>
+          ✏️ {t('parent.editFoodPrefsBtn')}
+        </Button>
+      </div>
 
       {isLoading ? (
         <div style={{ padding: '60px 20px', textAlign: 'center' }}>
@@ -68,6 +115,7 @@ export const ParentMenuPage: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18 }}>
           {meals.map((meal) => {
             const matchedAllergens = checkAllergyMatch(meal);
+            const matchedDislikes = checkDislikedMatch(meal);
             return (
               <div
                 key={meal.id}
@@ -77,7 +125,12 @@ export const ParentMenuPage: React.FC = () => {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 12,
-                  borderColor: matchedAllergens.length > 0 ? '#fca5a5' : undefined,
+                  borderColor:
+                    matchedAllergens.length > 0
+                      ? '#fca5a5'
+                      : matchedDislikes.length > 0
+                        ? '#fcd34d'
+                        : undefined,
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -110,6 +163,22 @@ export const ParentMenuPage: React.FC = () => {
                   </div>
                 )}
 
+                {matchedDislikes.length > 0 && (
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      color: '#b45309',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                    }}
+                  >
+                    ⚠️ {t('parent.dislikedMenuWarn')} ({matchedDislikes.join(', ')})
+                  </div>
+                )}
+
                 {meal.calories && (
                   <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
                     <strong>{t('parent.calories')}:</strong> {meal.calories}
@@ -133,6 +202,13 @@ export const ParentMenuPage: React.FC = () => {
           })}
         </div>
       )}
+
+      <FoodPreferencesModal
+        isOpen={isPrefsModalOpen}
+        onClose={() => setIsPrefsModalOpen(false)}
+        child={activeChild}
+        onSaved={refreshChildren}
+      />
     </div>
   );
 };

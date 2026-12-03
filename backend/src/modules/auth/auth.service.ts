@@ -81,11 +81,18 @@ async function buildMobileContext(user: {
 
 export const authService = {
   async login(input: LoginInput) {
-    const variants = buildPhoneVariants(input.phone);
+    const identifier = (input.login || input.phone || '').trim();
+    const variants = buildPhoneVariants(identifier);
+    const cleanUsername = identifier.toLowerCase().replace(/^@/, '');
+
     const user = await prisma.user.findFirst({
       where: {
-        phone: { in: variants },
         deletedAt: null,
+        OR: [
+          { username: { equals: cleanUsername, mode: 'insensitive' } },
+          { phone: { in: variants } },
+          { email: { equals: identifier, mode: 'insensitive' } },
+        ],
       },
       include: {
         role: true,
@@ -95,7 +102,7 @@ export const authService = {
     });
 
     if (!user) {
-      throw new UnauthorizedError('Telefon raqam yoki parol noto‘g‘ri');
+      throw new UnauthorizedError('Login, telefon raqam yoki parol noto‘g‘ri');
     }
 
     if (user.status !== 'active') {
@@ -108,7 +115,7 @@ export const authService = {
 
     const isMatch = await comparePassword(input.password, user.passwordHash);
     if (!isMatch) {
-      throw new UnauthorizedError('Telefon raqam yoki parol noto‘g‘ri');
+      throw new UnauthorizedError('Login, telefon raqam yoki parol noto‘g‘ri');
     }
 
     const jwtPayload = {
@@ -140,6 +147,7 @@ export const authService = {
         id: user.id,
         fullName: user.fullName,
         phone: user.phone,
+        username: user.username || null,
         email: user.email,
         avatarUrl: user.avatarUrl || null,
         role: user.role.slug,
@@ -249,6 +257,7 @@ export const authService = {
       id: user.id,
       fullName: user.fullName,
       phone: user.phone,
+      username: user.username || null,
       email: user.email,
       avatarUrl: user.avatarUrl || null,
       role: user.role.slug,

@@ -1,172 +1,151 @@
 import type {
-  ChildInfo,
-  TodayAttendance,
-  AttendanceMonthStats,
-  PaymentItem,
-  BalanceOverview,
+  ParentChild,
+  ParentChildOverview,
+  ParentPaymentCard,
+  ParentPaymentsData,
+  ParentAttendanceHistory,
+  PickupAuthorizationRecord,
 } from './types';
 
-export { mockWeeklyMenu } from './mockMenu';
-
-export const mockChildren: ChildInfo[] = [
+export const mockParentChildren: ParentChild[] = [
   {
     id: 'child-1',
     fullName: 'Aliyev Temur',
     birthDate: '2023-04-12',
+    groupId: 'grp-1',
     groupName: 'Kichkintoylar guruhi (2-3 yosh)',
-    bloodGroup: 'II (A) Rh+',
-    allergies: ['Yong‘oq', 'Asal'],
-    vaccinations: [
-      { name: 'BCG (Silga qarshi)', date: '2023-04-15', status: 'completed' },
-      { name: 'Gepatit B', date: '2023-05-12', status: 'completed' },
-      { name: 'DTP (Bo‘g‘ma, qoqshol)', date: '2023-08-10', status: 'completed' },
-      { name: 'Qizamiqqa qarshi (KPK)', date: '2024-04-20', status: 'completed' },
-    ],
-    emergencyPhone: '+998 71 200 01 02',
+    branchId: 'branch-chilonzor',
+    branchName: 'Chilonzor filiali',
+    allergies: ['Asal', 'Yeryong‘oq'],
+    dislikedFoods: ['Piyoz', 'Baliq'],
+    foodNote: 'Iliq choy ichadi, sutli bo‘tqani yaxshi ko‘radi.',
+    medicalNotes: 'Sog‘lom',
+    monthlyFee: 1800000,
+    emergencyPhone: '+998 90 123 45 67',
     teacherName: 'Zilola Rahimova',
     teacherPhone: '+998 90 234 11 22',
-  },
-  {
-    id: 'child-2',
-    fullName: 'Aliyeva Madina',
-    birthDate: '2021-08-25',
-    groupName: 'Yulduzcha guruhi (4-5 yosh)',
-    bloodGroup: 'I (0) Rh+',
-    allergies: ['Sut mahsulotlari (Laktoza)'],
     vaccinations: [
-      { name: 'BCG', date: '2021-08-28', status: 'completed' },
-      { name: 'DTP', date: '2022-01-15', status: 'completed' },
-      { name: 'Polio', date: '2022-04-10', status: 'completed' },
+      { name: 'Qizamiq (MMR)', date: '2024-09-12', status: 'completed' },
+      { name: 'Poliomielit (OPV)', date: '2025-11-20', status: 'completed' },
     ],
-    emergencyPhone: '+998 71 200 01 02',
-    teacherName: 'Gulnoza Karimova',
-    teacherPhone: '+998 93 555 44 33',
   },
 ];
 
-export const mockTodayAttendance: Record<string, TodayAttendance> = {
+export const mockParentOverview: Record<string, ParentChildOverview> = {
   'child-1': {
     childId: 'child-1',
-    date: '2026-11-24',
-    status: 'PRESENT',
-    checkInTime: '08:25',
-    morningFilter: {
+    date: new Date().toISOString().slice(0, 10),
+    todayAttendance: {
+      status: 'present',
+      isPresent: true,
       temperature: 36.6,
-      status: 'HEALTHY',
-      checkedBy: 'Zilola Rahimova (Tarbiyachi)',
-      checkTime: '08:30',
-      note: 'Kayfiyati a’lo, tomoq qizarishi yo‘q',
+      healthStatus: 'healthy',
+      checkedBy: 'Hamshira',
+      checkTime: '08:25',
+      notes: 'Kayfiyati a’lo, faol.',
     },
-    teacherNote: 'Bugun rasm chizish darsida faol qatnashdi',
-  },
-  'child-2': {
-    childId: 'child-2',
-    date: '2026-11-24',
-    status: 'PRESENT',
-    checkInTime: '08:15',
-    morningFilter: {
-      temperature: 36.5,
-      status: 'HEALTHY',
-      checkedBy: 'Nodira Hamshira',
-      checkTime: '08:20',
-      note: 'Umumiy holati yaxshi',
+    monthStats: {
+      month: new Date().toISOString().slice(0, 7),
+      presentDays: 16,
+      lateDays: 1,
+      absentDays: 2,
+      totalDays: 19,
     },
-    teacherNote: 'Bugun ingliz tili to‘garagida yangi so‘zlarni tez o‘rgandi',
+    latestNotification: {
+      id: 'notif-1',
+      title: 'Kasal kunlar chegirildi',
+      message: '2 kunlik sababli dars qoldirish bo‘yicha qayta hisob amalga oshirildi.',
+      type: 'info',
+      createdAt: new Date().toISOString(),
+    },
   },
 };
 
-export const mockMonthStats: Record<string, AttendanceMonthStats> = {
+export const mockParentCards: ParentPaymentCard[] = [
+  {
+    id: 'card-demo-1',
+    cardType: 'humo',
+    bankName: 'Kapitalbank',
+    cardNumber: '9860 1201 4455 7788',
+    cardHolder: 'BOLAJON ZIYO MCHJ',
+    note: 'To‘lov izohiga farzandingiz F.I.Sh. ni yozing',
+  },
+];
+
+export const mockParentPayments: Record<string, ParentPaymentsData> = {
   'child-1': {
-    month: 'Noyabr 2026',
-    presentDays: 18,
-    lateDays: 2,
-    absentDays: 1,
-    totalDays: 21,
-  },
-  'child-2': {
-    month: 'Noyabr 2026',
-    presentDays: 20,
-    lateDays: 1,
-    absentDays: 0,
-    totalDays: 21,
+    balanceOverview: {
+      monthlyFee: 1800000,
+      payableAmount: 1636364,
+      debtAmount: 1636364,
+      pendingAmount: 0,
+      lastPaymentDate: '2026-11-05',
+      sickDaySummary: {
+        billingMonth: new Date().toISOString().slice(0, 7),
+        sickDayDeductionEnabled: true,
+        sickDayDeductionMode: 'auto_daily',
+        excusedDaysCount: 2,
+        deductionPerDay: 81818,
+        deductionAmount: 163636,
+        estimatedPayable: 1636364,
+      },
+    },
+    payments: [
+      {
+        id: 'pay-demo-1',
+        receiptNumber: 'INV-202612-001',
+        date: new Date().toISOString().slice(0, 10),
+        month: 'Dekabr 2026',
+        billingMonth: new Date().toISOString().slice(0, 7),
+        isAutoInvoice: true,
+        amount: 1636364,
+        baseAmount: 1800000,
+        excusedDaysCount: 2,
+        deductionPerDay: 81818,
+        deductionAmount: 163636,
+        method: 'Bank o‘tkazmasi',
+        status: 'overdue',
+        payerName: 'Shavkat Rahimov',
+        childName: 'Aliyev Temur',
+      },
+    ],
   },
 };
 
-export const mockBalanceOverview: Record<string, BalanceOverview> = {
+export const mockParentAttendance: Record<string, ParentAttendanceHistory> = {
   'child-1': {
-    currentBalance: 0,
-    monthlyFee: 2800000,
-    debtAmount: 0,
-    lastPaymentDate: '2026-11-05',
-    nextPaymentDeadline: '2026-12-05',
-  },
-  'child-2': {
-    currentBalance: 500000,
-    monthlyFee: 2800000,
-    debtAmount: 0,
-    lastPaymentDate: '2026-11-03',
-    nextPaymentDeadline: '2026-12-05',
+    childId: 'child-1',
+    month: new Date().toISOString().slice(0, 7),
+    summary: { presentDays: 16, lateDays: 1, absentDays: 2, totalDays: 19 },
+    records: [
+      {
+        id: 'att-demo-1',
+        date: new Date().toISOString().slice(0, 10),
+        status: 'present',
+        isPresent: true,
+        temperature: 36.6,
+        healthStatus: 'healthy',
+        checkedBy: 'Zilola Rahimova',
+        checkTime: '08:25',
+        notes: 'Ertalabki filtrdan o‘tdi',
+      },
+    ],
   },
 };
 
-export const mockPaymentsHistory: Record<string, PaymentItem[]> = {
-  'child-1': [
-    {
-      id: 'pay-001',
-      receiptNumber: 'CHK-2026-11-8902',
-      date: '2026-11-05 14:22',
-      month: 'Noyabr 2026',
-      amount: 2800000,
-      method: 'Click',
-      status: 'PAID',
-      payerName: 'Shavkat Rahimov',
-      childName: 'Aliyev Temur',
-    },
-    {
-      id: 'pay-002',
-      receiptNumber: 'CHK-2026-10-4411',
-      date: '2026-10-04 11:10',
-      month: 'Oktyabr 2026',
-      amount: 2800000,
-      method: 'Payme',
-      status: 'PAID',
-      payerName: 'Shavkat Rahimov',
-      childName: 'Aliyev Temur',
-    },
-    {
-      id: 'pay-003',
-      receiptNumber: 'CHK-2026-09-1209',
-      date: '2026-09-02 16:45',
-      month: 'Sentabr 2026',
-      amount: 2800000,
-      method: 'Bank',
-      status: 'PAID',
-      payerName: 'Shavkat Rahimov',
-      childName: 'Aliyev Temur',
-    },
-  ],
-  'child-2': [
-    {
-      id: 'pay-101',
-      receiptNumber: 'CHK-2026-11-9005',
-      date: '2026-11-03 10:15',
-      month: 'Noyabr 2026',
-      amount: 2800000,
-      method: 'Payme',
-      status: 'PAID',
-      payerName: 'Shavkat Rahimov',
-      childName: 'Aliyeva Madina',
-    },
-    {
-      id: 'pay-102',
-      receiptNumber: 'CHK-2026-10-5522',
-      date: '2026-10-02 09:30',
-      month: 'Oktyabr 2026',
-      amount: 2800000,
-      method: 'Click',
-      status: 'PAID',
-      payerName: 'Shavkat Rahimov',
-      childName: 'Aliyeva Madina',
-    },
-  ],
-};
+export const mockParentPickups: PickupAuthorizationRecord[] = [
+  {
+    id: 'pk-demo-1',
+    childId: 'child-1',
+    personName: 'Karimov Bahrom',
+    relation: 'Amakisi',
+    phone: '+998 90 555 44 33',
+    passportInfo: 'AB 1234567',
+    photoUrl: '',
+    pickupDate: new Date().toISOString().slice(0, 10),
+    expectedTime: '17:30',
+    notes: 'Soat 17:30 da keladi',
+    status: 'active',
+    createdAt: new Date().toISOString(),
+  },
+];

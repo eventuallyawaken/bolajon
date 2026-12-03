@@ -1,13 +1,26 @@
 import type { AuthUser, UserRole } from '../../shared/store/useAuthStore';
 
 export interface LoginCredentials {
-  phone: string;
+  identifier: string;
   password: string;
 }
 
 export interface LoginResponse {
   user: AuthUser;
   token: string;
+  refreshToken?: string;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  phone?: string;
+  email?: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface AuthState {

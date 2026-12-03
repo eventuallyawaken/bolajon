@@ -41,6 +41,31 @@ export const ParentChildSidebarCard: React.FC<ParentChildSidebarCardProps> = ({ 
         </div>
       )}
 
+      {(child.dislikedFoods?.length > 0 || child.foodNote) && (
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: 10,
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            color: '#92400e',
+            fontSize: 12.5,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          {child.dislikedFoods?.length > 0 && (
+            <div>
+              <strong>⚠️ {t('parent.dislikedShortLabel')}:</strong> {child.dislikedFoods.join(', ')}
+            </div>
+          )}
+          {child.foodNote && (
+            <div style={{ fontSize: 11.5, color: '#78350f' }}>📝 {child.foodNote}</div>
+          )}
+        </div>
+      )}
+
       <div className="profile-info-list">
         <div className="profile-info-item">
           <span className="profile-info-label">{t('parent.branch')}</span>

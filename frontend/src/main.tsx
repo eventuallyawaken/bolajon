@@ -13,6 +13,14 @@ import '@/styles/pages/finance.css';
 import '@/styles/pages/child-profile.css';
 import 'react-toastify/dist/ReactToastify.css';
 
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Non-critical: browser fallback without SW remains fully functional
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

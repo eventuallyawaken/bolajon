@@ -56,6 +56,52 @@ export const ChildrenTable: React.FC<ChildrenTableProps> = ({
                       <span className="text-muted" style={{ fontSize: 11.5 }}>
                         Qabul: {c.registeredDate}
                       </span>
+                      {(c.allergies || c.dislikedFoods || c.foodNote) && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          {c.allergies && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: 9999,
+                                background: '#fee2e2',
+                                color: '#b91c1c',
+                              }}
+                            >
+                              🚨 Allergiya: {c.allergies}
+                            </span>
+                          )}
+                          {c.dislikedFoods && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                padding: '2px 7px',
+                                borderRadius: 9999,
+                                background: '#fef3c7',
+                                color: '#b45309',
+                              }}
+                            >
+                              ⚠️ Yoqtirmaydi: {c.dislikedFoods}
+                            </span>
+                          )}
+                          {c.foodNote && (
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 600,
+                                padding: '2px 7px',
+                                borderRadius: 9999,
+                                background: '#f1f5f9',
+                                color: '#475569',
+                              }}
+                            >
+                              📝 {c.foodNote}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </td>
@@ -63,9 +109,25 @@ export const ChildrenTable: React.FC<ChildrenTableProps> = ({
                 <td className="tabular-nums text-secondary">{c.birthDate}</td>
                 <td>
                   <div className="text-primary font-medium">{c.parentName}</div>
-                  <span className="tabular-nums text-muted" style={{ fontSize: 11.5 }}>
+                  <div className="tabular-nums text-muted" style={{ fontSize: 11.5 }}>
                     {c.parentPhone}
-                  </span>
+                  </div>
+                  {c.parentUsername && (
+                    <div style={{ marginTop: 2 }}>
+                      <code
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: '1px 6px',
+                          borderRadius: 5,
+                          background: '#f1f5f9',
+                          color: 'var(--brand-primary)',
+                        }}
+                      >
+                        Login: {c.parentUsername}
+                      </code>
+                    </div>
+                  )}
                 </td>
                 <td>
                   <div className="tabular-nums font-semibold">{c.monthlyFee}</div>

@@ -1,17 +1,62 @@
 import React from 'react';
 import type { DailyMenuItem } from '../types';
+import type { Child } from '@/features/children/types';
 
 interface MenuSectionProps {
   menuItems: DailyMenuItem[];
+  childrenList?: Child[];
   onEditMenu: (item: DailyMenuItem) => void;
   onDeleteMenu: (id: string, name: string) => void;
 }
 
+function splitTags(val?: string): string[] {
+  return val
+    ? val
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
+function findMatchingRestrictions(menu: DailyMenuItem, childrenList: Child[]) {
+  const haystack = [
+    menu.dishName,
+    menu.description || '',
+    ...(menu.ingredients || []).map((i) => i.productName),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const allergies: Array<{ childName: string; items: string[] }> = [];
+  const dislikes: Array<{ childName: string; items: string[] }> = [];
+
+  for (const child of childrenList) {
+    const matchedAllergy = splitTags(child.allergies).filter((a) =>
+      haystack.includes(a.toLowerCase())
+    );
+    if (matchedAllergy.length > 0) {
+      allergies.push({ childName: child.fullName, items: matchedAllergy });
+    }
+    const matchedDislike = splitTags(child.dislikedFoods).filter((d) =>
+      haystack.includes(d.toLowerCase())
+    );
+    if (matchedDislike.length > 0) {
+      dislikes.push({ childName: child.fullName, items: matchedDislike });
+    }
+  }
+  return { allergies, dislikes };
+}
+
 export const MenuSection: React.FC<MenuSectionProps> = ({
   menuItems,
+  childrenList = [],
   onEditMenu,
   onDeleteMenu,
 }) => {
+  const restrictedChildren = childrenList.filter(
+    (c) => Boolean(c.allergies?.trim() || c.dislikedFoods?.trim() || c.foodNote?.trim())
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div
@@ -34,12 +79,83 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
         </span>
       </div>
 
+      {/* Bolalar allergiyasi va yoqtirmaydigan ovqatlari nazorati (Hisobchi & Oshxona uchun) */}
+      {restrictedChildren.length > 0 && (
+        <div
+          className="card"
+          style={{
+            padding: 16,
+            border: '1px solid #fed7aa',
+            background: '#fffbeb',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <strong style={{ fontSize: 13.5, color: '#92400e' }}>
+              🍽 Bolalar allergiyasi va yoqtirmaydigan mahsulotlari ({restrictedChildren.length} nafar bola)
+            </strong>
+            <span style={{ fontSize: 11.5, color: '#b45309' }}>
+              Menyu tuzishda ushbu bolalarga muqobil taom tayyorlash tavsiya etiladi
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {restrictedChildren.map((child) => (
+              <div
+                key={child.id}
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #fde68a',
+                  borderRadius: 10,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <strong style={{ color: '#1e293b' }}>
+                  {child.fullName} ({child.groupName})
+                </strong>
+                {child.allergies && (
+                  <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                    🚨 Allergiya: {child.allergies}
+                  </span>
+                )}
+                {child.dislikedFoods && (
+                  <span style={{ color: '#b45309', fontWeight: 600 }}>
+                    ⚠️ Yoqtirmaydi: {child.dislikedFoods}
+                  </span>
+                )}
+                {child.foodNote && (
+                  <span style={{ color: '#475569' }}>📝 {child.foodNote}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-        {menuItems.map((menu) => (
+        {menuItems.map((menu) => {
+          const matches = findMatchingRestrictions(menu, childrenList);
+          return (
           <div
             key={menu.id}
             className="card"
-            style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}
+            style={{
+              padding: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              borderColor:
+                matches.allergies.length > 0
+                  ? '#fca5a5'
+                  : matches.dislikes.length > 0
+                    ? '#fcd34d'
+                    : undefined,
+            }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span
@@ -97,6 +213,42 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                     </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Allergy & Disliked-Food Match Alerts for this dish */}
+            {(matches.allergies.length > 0 || matches.dislikes.length > 0) && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {matches.allergies.map((m, idx) => (
+                  <div
+                    key={`al-${idx}`}
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      background: '#fee2e2',
+                      color: '#b91c1c',
+                    }}
+                  >
+                    🚨 Allergiya: {m.childName} ({m.items.join(', ')})
+                  </div>
+                ))}
+                {matches.dislikes.map((m, idx) => (
+                  <div
+                    key={`dis-${idx}`}
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      background: '#fef3c7',
+                      color: '#b45309',
+                    }}
+                  >
+                    ⚠️ Yoqtirmaydi: {m.childName} ({m.items.join(', ')})
+                  </div>
+                ))}
               </div>
             )}
 
@@ -166,7 +318,8 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -1,10 +1,16 @@
 import { z } from 'zod';
 
 export const loginSchema = z.object({
-  body: z.object({
-    phone: z.string().min(9, 'Telefon raqamini to‘liq kiriting'),
-    password: z.string().min(6, 'Parol kamida 6 belgidan iborat bo‘lishi kerak'),
-  }),
+  body: z
+    .object({
+      phone: z.string().trim().min(3, 'Login yoki telefon raqamini kiriting').optional(),
+      login: z.string().trim().min(3, 'Login yoki telefon raqamini kiriting').optional(),
+      password: z.string().min(6, 'Parol kamida 6 belgidan iborat bo‘lishi kerak'),
+    })
+    .refine((data) => Boolean((data.login || data.phone || '').trim()), {
+      message: 'Login yoki telefon raqamini kiriting',
+      path: ['phone'],
+    }),
 });
 
 export const refreshSchema = z.object({

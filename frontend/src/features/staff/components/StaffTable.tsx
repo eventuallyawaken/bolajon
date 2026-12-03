@@ -4,10 +4,15 @@ import { Badge } from '@/shared/ui/Badge';
 
 interface StaffTableProps {
   staffList: StaffMember[];
+  onEditStaff: (staff: StaffMember) => void;
   onDeleteStaff: (id: string, name: string) => void;
 }
 
-export const StaffTable: React.FC<StaffTableProps> = ({ staffList, onDeleteStaff }) => {
+export const StaffTable: React.FC<StaffTableProps> = ({
+  staffList,
+  onEditStaff,
+  onDeleteStaff,
+}) => {
   return (
     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="table-responsive">
@@ -16,6 +21,7 @@ export const StaffTable: React.FC<StaffTableProps> = ({ staffList, onDeleteStaff
             <tr>
               <th>Xodim</th>
               <th>Lavozimi</th>
+              <th>Login (Username)</th>
               <th>Telefon raqami</th>
               <th>Biriktirilgan guruh</th>
               <th>Oylik maoshi</th>
@@ -27,7 +33,7 @@ export const StaffTable: React.FC<StaffTableProps> = ({ staffList, onDeleteStaff
           <tbody>
             {staffList.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+                <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
                   Xodimlar topilmadi.
                 </td>
               </tr>
@@ -69,6 +75,26 @@ export const StaffTable: React.FC<StaffTableProps> = ({ staffList, onDeleteStaff
                       {st.role}
                     </span>
                   </td>
+                  <td>
+                    {st.username ? (
+                      <code
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 6,
+                          background: '#f1f5f9',
+                          color: 'var(--brand-primary)',
+                        }}
+                      >
+                        {st.username}
+                      </code>
+                    ) : (
+                      <span className="text-muted" style={{ fontSize: 12 }}>
+                        Telefon orqali
+                      </span>
+                    )}
+                  </td>
                   <td style={{ fontSize: 13 }}>{st.phone}</td>
                   <td>{st.groupAssigned || '-'}</td>
                   <td>
@@ -85,14 +111,23 @@ export const StaffTable: React.FC<StaffTableProps> = ({ staffList, onDeleteStaff
                   </td>
                   <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{st.hiredDate}</td>
                   <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      style={{ color: '#ef4444', borderColor: '#fca5a5' }}
-                      onClick={() => onDeleteStaff(st.id, st.fullName)}
-                    >
-                      O‘chirish
-                    </button>
+                    <div style={{ display: 'inline-flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => onEditStaff(st)}
+                      >
+                        ✏️ Tahrirlash
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ color: '#ef4444', borderColor: '#fca5a5' }}
+                        onClick={() => onDeleteStaff(st.id, st.fullName)}
+                      >
+                        O‘chirish
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

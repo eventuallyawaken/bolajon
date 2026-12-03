@@ -4,7 +4,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useAuthStore } from '../src/shared/store/useAuthStore';
+import { useAuthStore, getDefaultRouteForRole } from '../src/shared/store/useAuthStore';
 import { useThemeStore, useThemeColors } from '../src/shared/theme/useThemeStore';
 import { useServerConfig } from '../src/shared/config/serverConfig';
 
@@ -21,7 +21,7 @@ function RootNavigation() {
   const router = useRouter();
   const segments = useSegments();
   const c = useThemeColors();
-  const { isAuthenticated, role, isLoading, hydrate: hydrateAuth } = useAuthStore();
+  const { isAuthenticated, role, hydrated, hydrate: hydrateAuth } = useAuthStore();
   const hydrateTheme = useThemeStore((s) => s.hydrate);
   const hydrateServer = useServerConfig((s) => s.hydrate);
   const [bootReady, setBootReady] = useState(false);
@@ -33,7 +33,7 @@ function RootNavigation() {
   }, []);
 
   useEffect(() => {
-    if (!bootReady || isLoading) return;
+    if (!bootReady || !hydrated) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
@@ -41,16 +41,12 @@ function RootNavigation() {
       if (!inAuthGroup) {
         router.replace('/(auth)/login');
       }
-    } else if (inAuthGroup || !segments[0]) {
-      if (role === 'teacher') {
-        router.replace('/(teacher)/attendance');
-      } else {
-        router.replace('/(parent)/home');
-      }
+    } else if (inAuthGroup || !segments[0] || segments[0] === '(teacher)') {
+      router.replace(getDefaultRouteForRole(role) as any);
     }
-  }, [bootReady, isAuthenticated, role, isLoading, segments]);
+  }, [bootReady, hydrated, isAuthenticated, role, segments]);
 
-  if (!bootReady || isLoading) {
+  if (!bootReady || !hydrated) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: c.canvas }]}>
         <ActivityIndicator size="large" color={c.primary} />
@@ -65,6 +61,8 @@ function RootNavigation() {
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(parent)" />
+        <Stack.Screen name="(staff)" />
+        <Stack.Screen name="(superadmin)" />
         <Stack.Screen name="(teacher)" />
       </Stack>
     </>

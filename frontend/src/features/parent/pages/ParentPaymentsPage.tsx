@@ -84,9 +84,16 @@ export const ParentPaymentsPage: React.FC = () => {
     {
       header: t('dash.colAmount'),
       render: (p) => (
-        <span className="font-bold tabular-nums">
-          {p.amount.toLocaleString()} {t('common.currency')}
-        </span>
+        <div>
+          <span className="font-bold tabular-nums">
+            {p.amount.toLocaleString()} {t('common.currency')}
+          </span>
+          {p.deductionAmount && p.deductionAmount > 0 ? (
+            <div style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
+              Asosiy: {(p.baseAmount ?? p.amount + p.deductionAmount).toLocaleString()} • -{p.deductionAmount.toLocaleString()} ({p.excusedDaysCount || 0} kun)
+            </div>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -97,7 +104,9 @@ export const ParentPaymentsPage: React.FC = () => {
             ? p.cardSnapshot?.bankName
               ? `${p.cardSnapshot.bankName} (*${p.cardSnapshot.last4 || ''})`
               : 'KARTA'
-            : p.method}
+            : p.method === 'INVOICE'
+              ? 'OYLIK HISOB'
+              : p.method}
         </Badge>
       ),
     },
@@ -186,6 +195,57 @@ export const ParentPaymentsPage: React.FC = () => {
         </div>
       )}
 
+      {balance && balance.sickDaySummary && (
+        <div
+          className="card"
+          style={{
+            padding: '14px 18px',
+            borderLeft: `4px solid ${
+              balance.sickDaySummary.deductionAmount > 0 ? '#10b981' : 'var(--brand-primary)'
+            }`,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {t('parent.sickDayBannerTitle')} ({balance.sickDaySummary.billingMonth})
+            </div>
+            <div className="text-muted" style={{ fontSize: 12.5, marginTop: 3 }}>
+              {balance.sickDaySummary.excusedDaysCount > 0 ? (
+                balance.sickDaySummary.sickDayDeductionEnabled ? (
+                  <>
+                    Asosiy tarif: <strong>{balance.monthlyFee.toLocaleString()}</strong> {t('common.currency')} •{' '}
+                    {balance.sickDaySummary.excusedDaysCount} kun sababli/kasallik (-{' '}
+                    <strong style={{ color: '#047857' }}>
+                      {balance.sickDaySummary.deductionAmount.toLocaleString()}
+                    </strong>{' '}
+                    {t('common.currency')})
+                  </>
+                ) : (
+                  <>
+                    {balance.sickDaySummary.excusedDaysCount} kun sababli/kasallik qayd etilgan ({t('parent.sickDayDisabledHint')})
+                  </>
+                )
+              ) : (
+                <>
+                  {t('parent.monthlyFee')}: <strong>{balance.monthlyFee.toLocaleString()}</strong> {t('common.currency')} • Kasallik kunlari qayd etilmagan
+                </>
+              )}
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div className="text-muted" style={{ fontSize: 11.5 }}>To‘lanishi kerak:</div>
+            <div className="tabular-nums" style={{ fontSize: 17, fontWeight: 800, color: 'var(--brand-primary)' }}>
+              {(balance.payableAmount ?? balance.sickDaySummary.estimatedPayable).toLocaleString()} {t('common.currency')}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Accountant's active payment cards + Quick Submit Receipt CTA */}
       <div className="card" style={{ padding: '16px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -241,7 +301,7 @@ export const ParentPaymentsPage: React.FC = () => {
       <SubmitReceiptModal
         isOpen={isSubmitOpen}
         childName={activeChild.fullName}
-        defaultAmount={activeChild.monthlyFee}
+        defaultAmount={balance?.payableAmount ?? activeChild.monthlyFee}
         cards={cards}
         onClose={() => setIsSubmitOpen(false)}
         onSubmit={handleSubmitReceipt}

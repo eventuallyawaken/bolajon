@@ -13,6 +13,14 @@ export const createMedicalRecordSchema = z.object({
     recordType: z.enum(['checkup', 'vaccination', 'illness']),
     description: z.string().trim().min(3, 'Tavsif kamida 3 ta belgidan iborat bo‘lishi kerak').max(1000),
     checkedAt: z.string().optional(),
+    absentFrom: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD formatida bo‘lishi kerak')
+      .optional(),
+    absentTo: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Sana YYYY-MM-DD formatida bo‘lishi kerak')
+      .optional(),
   }),
 });
 

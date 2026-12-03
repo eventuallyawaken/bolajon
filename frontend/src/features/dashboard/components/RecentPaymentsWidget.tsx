@@ -50,7 +50,8 @@ export const RecentPaymentsWidget: React.FC<RecentPaymentsWidgetProps> = ({ paym
                   {p.method === 'bank' && <Badge variant="bank">Bank o‘tkazmasi</Badge>}
                   {p.method === 'cash' && <Badge variant="cash">Naqd</Badge>}
                   {p.method === 'card_transfer' && <Badge variant="bank">Karta o‘tkazmasi</Badge>}
-                  {!['payme', 'click', 'bank', 'cash', 'card_transfer'].includes(p.method) && (
+                  {p.method === 'invoice' && <Badge variant="warning">Oylik hisob</Badge>}
+                  {!['payme', 'click', 'bank', 'cash', 'card_transfer', 'invoice'].includes(p.method) && (
                     <Badge variant="default">{p.method}</Badge>
                   )}
                 </td>

@@ -13,6 +13,9 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().default('bolajon_erp_refresh_secret_super_secure_key_2026_abc'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('1d'),
   IMPERSONATION_SECRET: z.string().default('bolajon_superadmin_impersonate_key_2026'),
+  TELEGRAM_BOT_TOKEN: z.string().optional().default(''),
+  TELEGRAM_BOT_USERNAME: z.string().optional().default('furqat_kindergartenbot'),
+  FRONTEND_URL: z.string().optional().default('http://localhost:5173'),
 });
 
 export const env = envSchema.parse(process.env);

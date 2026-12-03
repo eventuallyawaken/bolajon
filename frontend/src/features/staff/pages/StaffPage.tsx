@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import type { StaffMember, CreateStaffInput } from '../types';
+import type { StaffMember, CreateStaffInput, UpdateStaffInput } from '../types';
 import { staffApi } from '../api';
 import { StaffTable } from '../components/StaffTable';
 import { AddStaffModal } from '../components/AddStaffModal';
+import { EditStaffModal } from '../components/EditStaffModal';
 import { Button } from '@/shared/ui/Button';
 import { useT } from '@/shared/i18n';
 
@@ -13,6 +14,7 @@ export const StaffPage: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export const StaffPage: React.FC = () => {
         return (
           st.fullName.toLowerCase().includes(q) ||
           st.phone.includes(q) ||
+          (st.username && st.username.toLowerCase().includes(q)) ||
           (st.groupAssigned && st.groupAssigned.toLowerCase().includes(q))
         );
       }
@@ -38,17 +41,40 @@ export const StaffPage: React.FC = () => {
   }, [staffList, roleFilter, searchQuery]);
 
   const handleCreateStaff = async (input: CreateStaffInput) => {
-    const created = await staffApi.createStaff(input);
-    setStaffList((prev) => [...prev, created]);
-    setIsModalOpen(false);
-    toast.success(`"${created.fullName}" jamoaga muvaffaqiyatli qo‘shildi!`);
+    try {
+      const created = await staffApi.createStaff(input);
+      setStaffList((prev) => [created, ...prev]);
+      setIsModalOpen(false);
+      toast.success(
+        `"${created.fullName}" jamoaga qo‘shildi! Login: ${created.username || created.phone}`
+      );
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Xodimni saqlashda xatolik yuz berdi');
+      throw err;
+    }
+  };
+
+  const handleUpdateStaff = async (id: string, input: UpdateStaffInput) => {
+    try {
+      const updated = await staffApi.updateStaff(id, input);
+      setStaffList((prev) => prev.map((s) => (s.id === id ? updated : s)));
+      setEditingStaff(null);
+      toast.success(`"${updated.fullName}" ma’lumotlari yangilandi!`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Xodimni yangilashda xatolik yuz berdi');
+      throw err;
+    }
   };
 
   const handleDeleteStaff = async (id: string, name: string) => {
     if (!window.confirm(`"${name}"ni ro‘yxatdan o‘chirishni xohlaysizmi?`)) return;
-    await staffApi.deleteStaff(id);
-    setStaffList((prev) => prev.filter((s) => s.id !== id));
-    toast.warn(`"${name}" jamoa tarkibidan chiqarildi.`);
+    try {
+      await staffApi.deleteStaff(id);
+      setStaffList((prev) => prev.filter((s) => s.id !== id));
+      toast.warn(`"${name}" jamoa tarkibidan chiqarildi.`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Xodimni o‘chirishda xatolik yuz berdi');
+    }
   };
 
   if (isLoading) {
@@ -117,13 +143,24 @@ export const StaffPage: React.FC = () => {
       </div>
 
       {/* Staff Table */}
-      <StaffTable staffList={filteredStaff} onDeleteStaff={handleDeleteStaff} />
+      <StaffTable
+        staffList={filteredStaff}
+        onEditStaff={(st) => setEditingStaff(st)}
+        onDeleteStaff={handleDeleteStaff}
+      />
 
       {/* Add Staff Modal */}
       <AddStaffModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleCreateStaff}
+      />
+
+      {/* Edit Staff Modal */}
+      <EditStaffModal
+        staff={editingStaff}
+        onClose={() => setEditingStaff(null)}
+        onSubmit={handleUpdateStaff}
       />
     </div>
   );

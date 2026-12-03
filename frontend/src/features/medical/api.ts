@@ -27,6 +27,8 @@ export const medicalApi = {
     recordType: MedicalRecordType;
     description: string;
     checkedAt?: string;
+    absentFrom?: string;
+    absentTo?: string;
   }): Promise<MedicalRecordItem> {
     const res = await http.post('/medical/records', input);
     return res.data.data;

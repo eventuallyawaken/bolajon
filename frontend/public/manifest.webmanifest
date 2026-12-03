@@ -1,0 +1,25 @@
+{
+  "name": "Bolajon ERP — Bog‘cha boshqaruv tizimi",
+  "short_name": "Bolajon ERP",
+  "description": "Maktabgacha ta’lim tashkiloti boshqaruvi va ota-onalar platformasi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0d9488",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

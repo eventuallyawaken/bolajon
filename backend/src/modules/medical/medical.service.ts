@@ -1,6 +1,7 @@
 import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { billingService } from '../payments/billing.service.js';
 
 const RECORD_TYPE_LABELS: Record<string, string> = {
   checkup: 'Tibbiy ko‘rik',
@@ -154,11 +155,13 @@ export const medicalService = {
       recordType: 'checkup' | 'vaccination' | 'illness';
       description: string;
       checkedAt?: string;
+      absentFrom?: string;
+      absentTo?: string;
     }
   ) {
     const child = await prisma.child.findFirst({
       where: { id: input.childId, tenantId, deletedAt: null },
-      select: { id: true, fullName: true },
+      select: { id: true, fullName: true, branchId: true, groupId: true },
     });
     if (!child) throw new NotFoundError('Tarbiyalanuvchi topilmadi');
 
@@ -185,10 +188,58 @@ export const medicalService = {
       },
     });
 
+    // If Nurse logs illness sick-leave dates, mark excused absences & recalculate monthly bill dynamically
+    let recordedSickDays = 0;
+    if (input.recordType === 'illness' && input.absentFrom) {
+      const start = new Date(`${input.absentFrom}T00:00:00Z`);
+      const end = new Date(`${(input.absentTo && input.absentTo >= input.absentFrom ? input.absentTo : input.absentFrom)}T00:00:00Z`);
+      const affectedMonths = new Set<string>();
+      const cursor = new Date(start);
+      let steps = 0;
+
+      while (cursor <= end && steps < 31) {
+        steps += 1;
+        // Skip Sunday (0)
+        if (cursor.getUTCDay() !== 0) {
+          const dateStr = cursor.toISOString().slice(0, 10);
+          await prisma.attendance.upsert({
+            where: { childId_date: { childId: child.id, date: dateStr } },
+            update: {
+              isPresent: false,
+              status: 'excused',
+              healthStatus: 'flu',
+              notes: input.description,
+              checkedBy: recorderRole || 'Hamshira',
+            },
+            create: {
+              tenantId,
+              branchId: child.branchId,
+              groupId: child.groupId,
+              childId: child.id,
+              date: dateStr,
+              isPresent: false,
+              status: 'excused',
+              temperature: 36.6,
+              healthStatus: 'flu',
+              notes: input.description,
+              checkedBy: recorderRole || 'Hamshira',
+            },
+          });
+          affectedMonths.add(dateStr.slice(0, 7));
+          recordedSickDays += 1;
+        }
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+
+      for (const bm of affectedMonths) {
+        await billingService.recalculateChildMonthlyInvoice(tenantId, child.id, bm);
+      }
+    }
+
     const typeLabel = RECORD_TYPE_LABELS[input.recordType] || 'Tibbiy qaydnoma';
     await notificationsService.notifyChildParents(tenantId, child.id, {
       title: `${typeLabel}: ${child.fullName}`,
-      message: `${recorderRole || 'Hamshira'} tomonidan kiritildi: ${input.description}`,
+      message: `${recorderRole || 'Hamshira'} tomonidan kiritildi: ${input.description}${recordedSickDays > 0 ? ` (${recordedSickDays} kun sababli kasallik qayd etildi)` : ''}`,
       type: input.recordType === 'illness' ? 'warning' : 'info',
       link: '/parent/profile',
       category: 'medical',
@@ -203,6 +254,7 @@ export const medicalService = {
       description: created.description,
       recordedByRole: created.recordedByRole,
       checkedAt: created.checkedAt.toISOString().slice(0, 10),
+      recordedSickDays,
     };
   },
 

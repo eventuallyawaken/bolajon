@@ -1,5 +1,24 @@
 import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
+import { billingService, extractBillingConfig } from '../payments/billing.service.js';
+import { telegramService } from '../telegram/telegram.service.js';
+
+function extractMessagingConfig(featuresRaw: unknown) {
+  const f = (featuresRaw as Record<string, any>) || {};
+  return {
+    telegramBotEnabled: f.telegramBotEnabled !== undefined ? Boolean(f.telegramBotEnabled) : true,
+    debtReminderDayOfMonth: Math.min(28, Math.max(1, Number(f.debtReminderDayOfMonth ?? 5))),
+    directorDailySummaryEnabled:
+      f.directorDailySummaryEnabled !== undefined ? Boolean(f.directorDailySummaryEnabled) : true,
+    parentDailyReportEnabled:
+      f.parentDailyReportEnabled !== undefined ? Boolean(f.parentDailyReportEnabled) : true,
+    smsProviderMode: (f.smsProviderMode === 'external_sms' ? 'external_sms' : 'telegram_fallback') as
+      | 'telegram_fallback'
+      | 'external_sms',
+    telegramBotConfigured: telegramService.isConfigured(),
+    telegramBotUsername: telegramService.getBotUsername(),
+  };
+}
 
 export const settingsService = {
   async getSettings(tenantId: string) {
@@ -9,6 +28,7 @@ export const settingsService = {
     if (!tenant) throw new NotFoundError('Bog‘cha topilmadi');
 
     const features = (tenant.features as Record<string, any>) || {};
+    const billingCfg = extractBillingConfig(features);
 
     return {
       orgName: tenant.name || 'Bolajon Ziyo MCHJ (Xususiy MTT)',
@@ -24,6 +44,8 @@ export const settingsService = {
       smsNotificationsEnabled: features.smsNotificationsEnabled !== undefined ? Boolean(features.smsNotificationsEnabled) : true,
       morningCheckStrict: features.morningCheckStrict !== undefined ? Boolean(features.morningCheckStrict) : true,
       autoRemindDebtors: features.autoRemindDebtors !== undefined ? Boolean(features.autoRemindDebtors) : true,
+      ...billingCfg,
+      ...extractMessagingConfig(features),
     };
   },
 
@@ -41,6 +63,16 @@ export const settingsService = {
     smsNotificationsEnabled?: boolean;
     morningCheckStrict?: boolean;
     autoRemindDebtors?: boolean;
+    autoInvoiceOnFirstDay?: boolean;
+    sickDayDeductionEnabled?: boolean;
+    sickDayDeductionMode?: 'auto_daily' | 'fixed_amount';
+    sickDayFixedAmount?: number;
+    billingWorkDaysPerMonth?: number;
+    telegramBotEnabled?: boolean;
+    debtReminderDayOfMonth?: number;
+    directorDailySummaryEnabled?: boolean;
+    parentDailyReportEnabled?: boolean;
+    smsProviderMode?: 'telegram_fallback' | 'external_sms';
   }) {
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -59,6 +91,16 @@ export const settingsService = {
       ...(input.smsNotificationsEnabled !== undefined && { smsNotificationsEnabled: input.smsNotificationsEnabled }),
       ...(input.morningCheckStrict !== undefined && { morningCheckStrict: input.morningCheckStrict }),
       ...(input.autoRemindDebtors !== undefined && { autoRemindDebtors: input.autoRemindDebtors }),
+      ...(input.autoInvoiceOnFirstDay !== undefined && { autoInvoiceOnFirstDay: input.autoInvoiceOnFirstDay }),
+      ...(input.sickDayDeductionEnabled !== undefined && { sickDayDeductionEnabled: input.sickDayDeductionEnabled }),
+      ...(input.sickDayDeductionMode !== undefined && { sickDayDeductionMode: input.sickDayDeductionMode }),
+      ...(input.sickDayFixedAmount !== undefined && { sickDayFixedAmount: input.sickDayFixedAmount }),
+      ...(input.billingWorkDaysPerMonth !== undefined && { billingWorkDaysPerMonth: input.billingWorkDaysPerMonth }),
+      ...(input.telegramBotEnabled !== undefined && { telegramBotEnabled: input.telegramBotEnabled }),
+      ...(input.debtReminderDayOfMonth !== undefined && { debtReminderDayOfMonth: input.debtReminderDayOfMonth }),
+      ...(input.directorDailySummaryEnabled !== undefined && { directorDailySummaryEnabled: input.directorDailySummaryEnabled }),
+      ...(input.parentDailyReportEnabled !== undefined && { parentDailyReportEnabled: input.parentDailyReportEnabled }),
+      ...(input.smsProviderMode !== undefined && { smsProviderMode: input.smsProviderMode }),
     };
 
     const updated = await prisma.tenant.update({
@@ -71,6 +113,18 @@ export const settingsService = {
         features: updatedFeatures,
       },
     });
+
+    // Dynamically recalculate current month's open auto-invoices whenever sick-day settings change
+    if (
+      input.sickDayDeductionEnabled !== undefined ||
+      input.sickDayDeductionMode !== undefined ||
+      input.sickDayFixedAmount !== undefined ||
+      input.billingWorkDaysPerMonth !== undefined
+    ) {
+      await billingService.recalculateTenantInvoices(tenantId);
+    }
+
+    const billingCfg = extractBillingConfig(updatedFeatures);
 
     return {
       orgName: updated.name,
@@ -86,6 +140,8 @@ export const settingsService = {
       smsNotificationsEnabled: updatedFeatures.smsNotificationsEnabled,
       morningCheckStrict: updatedFeatures.morningCheckStrict,
       autoRemindDebtors: updatedFeatures.autoRemindDebtors,
+      ...billingCfg,
+      ...extractMessagingConfig(updatedFeatures),
     };
   },
 };

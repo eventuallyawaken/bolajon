@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Home, Utensils, CreditCard, User } from 'lucide-react-native';
+import { Home, CalendarCheck2, Utensils, CreditCard, User } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography } from '../../src/shared/theme/tokens';
 import { useThemeColors } from '../../src/shared/theme/useThemeStore';
@@ -31,31 +31,23 @@ export default function ParentTabLayout() {
     >
       <Tabs.Screen
         name="home"
-        options={{
-          title: 'Asosiy',
-          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
-        }}
+        options={{ title: 'Asosiy', tabBarIcon: ({ color, size }) => <Home size={size} color={color} /> }}
+      />
+      <Tabs.Screen
+        name="attendance"
+        options={{ title: 'Davomat', tabBarIcon: ({ color, size }) => <CalendarCheck2 size={size} color={color} /> }}
       />
       <Tabs.Screen
         name="menu"
-        options={{
-          title: 'Menyu',
-          tabBarIcon: ({ color, size }) => <Utensils size={size} color={color} />,
-        }}
+        options={{ title: 'Menyu', tabBarIcon: ({ color, size }) => <Utensils size={size} color={color} /> }}
       />
       <Tabs.Screen
         name="payments"
-        options={{
-          title: 'To‘lovlar',
-          tabBarIcon: ({ color, size }) => <CreditCard size={size} color={color} />,
-        }}
+        options={{ title: 'To‘lovlar', tabBarIcon: ({ color, size }) => <CreditCard size={size} color={color} /> }}
       />
       <Tabs.Screen
         name="profile"
-        options={{
-          title: 'Profil',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
-        }}
+        options={{ title: 'Profil', tabBarIcon: ({ color, size }) => <User size={size} color={color} /> }}
       />
     </Tabs>
   );

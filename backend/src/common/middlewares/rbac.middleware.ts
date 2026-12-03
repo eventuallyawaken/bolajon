@@ -14,6 +14,13 @@ const ROLE_ALIASES: Record<string, string> = {
   hamshira: 'nurse',
   parent: 'parent',
   ota_ona: 'parent',
+  chef: 'chef',
+  oshpaz: 'chef',
+  bosh_oshpaz: 'chef',
+  guard: 'guard',
+  qorovul: 'guard',
+  security: 'guard',
+  qo_riqchi___qorovul: 'guard',
 };
 
 export const normalizeRoleSlug = (role?: string | null): string => {

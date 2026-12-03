@@ -30,6 +30,7 @@ import { ParentAttendancePage } from './features/parent/pages/ParentAttendancePa
 import { ParentMenuPage } from './features/parent/pages/ParentMenuPage';
 import { ParentPaymentsPage } from './features/parent/pages/ParentPaymentsPage';
 import { ParentProfilePage } from './features/parent/pages/ParentProfilePage';
+import { IosInstallBanner } from './shared/ui/IosInstallBanner';
 
 const RootRedirect: React.FC = () => {
   const {
@@ -117,7 +118,7 @@ export function App() {
         <Route
           path="/children"
           element={
-            <ProtectedRoute allowedRoles={['director', 'teacher', 'nurse']}>
+            <ProtectedRoute allowedRoles={['director', 'teacher', 'nurse', 'accountant', 'chef']}>
               <ErpLayout>
                 <ChildrenPage />
               </ErpLayout>
@@ -141,7 +142,7 @@ export function App() {
         <Route
           path="/attendance"
           element={
-            <ProtectedRoute allowedRoles={['director', 'teacher', 'nurse']}>
+            <ProtectedRoute allowedRoles={['director', 'teacher', 'nurse', 'guard']}>
               <ErpLayout>
                 <AttendancePage />
               </ErpLayout>
@@ -189,7 +190,7 @@ export function App() {
         <Route
           path="/warehouse"
           element={
-            <ProtectedRoute allowedRoles={['director', 'accountant']}>
+            <ProtectedRoute allowedRoles={['director', 'accountant', 'chef']}>
               <ErpLayout>
                 <WarehousePage />
               </ErpLayout>
@@ -225,7 +226,7 @@ export function App() {
         <Route
           path="/settings"
           element={
-            <ProtectedRoute allowedRoles={['director', 'teacher', 'accountant', 'nurse']}>
+            <ProtectedRoute allowedRoles={['director', 'teacher', 'accountant', 'nurse', 'chef', 'guard']}>
               <ErpLayout>
                 <SettingsPage />
               </ErpLayout>
@@ -254,6 +255,7 @@ export function App() {
         {/* Default route */}
         <Route path="*" element={<RootRedirect />} />
       </Routes>
+      <IosInstallBanner />
     </BrowserRouter>
   );
 }

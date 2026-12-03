@@ -24,6 +24,8 @@ export interface ParentChild {
   branchId: string;
   branchName: string;
   allergies: string[];
+  dislikedFoods: string[];
+  foodNote: string;
   medicalNotes: string;
   monthlyFee: number;
   emergencyPhone: string;
@@ -121,9 +123,16 @@ export interface ParentPaymentItem {
   receiptNumber: string;
   date: string;
   month: string;
+  billingMonth?: string;
+  isAutoInvoice?: boolean;
   periodStart?: string;
   periodEnd?: string;
   amount: number;
+  baseAmount?: number;
+  excusedDaysCount?: number;
+  deductionPerDay?: number;
+  deductionAmount?: number;
+  deductionReason?: string;
   method: string;
   status: string;
   payerName: string;
@@ -139,12 +148,24 @@ export interface ParentPaymentItem {
   rejectionReason?: string;
 }
 
+export interface ParentSickDaySummary {
+  billingMonth: string;
+  sickDayDeductionEnabled: boolean;
+  sickDayDeductionMode: 'auto_daily' | 'fixed_amount';
+  excusedDaysCount: number;
+  deductionPerDay: number;
+  deductionAmount: number;
+  estimatedPayable: number;
+}
+
 export interface ParentPaymentsData {
   balanceOverview: {
     monthlyFee: number;
+    payableAmount?: number;
     debtAmount: number;
     pendingAmount?: number;
     lastPaymentDate: string;
+    sickDaySummary?: ParentSickDaySummary;
   };
   payments: ParentPaymentItem[];
 }
@@ -156,4 +177,38 @@ export interface SubmitReceiptInput {
   periodEnd: string;
   month?: string;
   receiptImage: string;
+}
+
+export interface PickupAuthorizationRecord {
+  id: string;
+  childId: string;
+  personName: string;
+  relation: string;
+  phone: string;
+  passportInfo: string;
+  photoUrl: string;
+  pickupDate: string;
+  expectedTime: string;
+  notes: string;
+  status: 'active' | 'picked_up' | 'cancelled' | string;
+  confirmedByName?: string;
+  pickedUpAt?: string;
+  createdAt: string;
+}
+
+export interface CreatePickupInput {
+  personName: string;
+  relation: string;
+  phone: string;
+  passportInfo?: string;
+  photoUrl?: string;
+  pickupDate?: string;
+  expectedTime?: string;
+  notes?: string;
+}
+
+export interface UpdateFoodPreferencesInput {
+  allergies?: string;
+  dislikedFoods?: string;
+  foodNote?: string;
 }

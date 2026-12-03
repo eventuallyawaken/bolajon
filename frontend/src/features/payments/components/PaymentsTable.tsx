@@ -13,6 +13,9 @@ function formatMethodLabel(p: PaymentRecord): string {
     const last4 = p.cardSnapshot?.last4;
     return bank ? `${bank}${last4 ? ` (*${last4})` : ''}` : 'Karta o‘tkazmasi';
   }
+  if (p.method === 'invoice') {
+    return 'Avto hisob (1-sana)';
+  }
   return p.method;
 }
 
@@ -70,15 +73,29 @@ export const PaymentsTable: React.FC<PaymentsTableProps> = ({ payments, onPrintR
                     </span>
                   </td>
                   <td>
-                    <strong style={{ color: p.amount > 0 ? '#0d9488' : '#ef4444' }}>
-                      {p.amount > 0 ? `${p.amount.toLocaleString()} so‘m` : 'Qarzdor'}
+                    <strong style={{ color: p.status === 'overdue' ? '#ef4444' : '#0d9488' }}>
+                      {p.amount.toLocaleString()} so‘m
                     </strong>
+                    {p.deductionAmount && p.deductionAmount > 0 ? (
+                      <div style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
+                        Asosiy: {(p.baseAmount ?? p.amount + p.deductionAmount).toLocaleString()} • Chegirma: -
+                        {p.deductionAmount.toLocaleString()} ({p.excusedDaysCount || 0} kun)
+                      </div>
+                    ) : p.excusedDaysCount && p.excusedDaysCount > 0 ? (
+                      <div className="text-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                        {p.excusedDaysCount} kun sababli (chegirma o‘chirilgan)
+                      </div>
+                    ) : null}
                   </td>
                   <td>
                     {p.status === 'paid' && <Badge variant="success">To‘langan</Badge>}
                     {p.status === 'pending' && <Badge variant="warning">Tekshirilmoqda</Badge>}
                     {p.status === 'rejected' && <Badge variant="danger">Qaytarilgan</Badge>}
-                    {p.status === 'overdue' && <Badge variant="danger">Qarzdorlik</Badge>}
+                    {p.status === 'overdue' && (
+                      <Badge variant="danger">
+                        {p.isAutoInvoice ? 'Hisob-faktura (To‘lanmagan)' : 'Qarzdorlik'}
+                      </Badge>
+                    )}
                   </td>
                   <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.paidAt}</td>
                   <td style={{ textAlign: 'right' }}>

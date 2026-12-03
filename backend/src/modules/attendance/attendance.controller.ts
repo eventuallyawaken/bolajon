@@ -70,9 +70,43 @@ export const attendanceController = {
         success: true,
         message:
           sentCount > 0
-            ? `${sentCount} ta ota-onaga davomat va tibbiy filtr xabarnomasi yuborildi`
+            ? `${sentCount} ta ota-onaga veb va Telegram orqali xabarnoma yuborildi`
             : 'Ogohlantirish yuborish uchun kelmagan yoki harorati yuqori bola topilmadi',
         data: { sentCount },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getPickups(req: Request, res: Response, next: NextFunction) {
+    try {
+      const tenantId = req.tenantId!;
+      const date = (req.query.date as string) || new Date().toISOString().slice(0, 10);
+      const groupId = (req.query.groupId as string) || undefined;
+      const branchId = (req.query.branchId as string) || req.branchId;
+      const data = await attendanceService.getPickupAuthorizations(tenantId, date, groupId, branchId);
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async confirmPickup(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = req.user?.userId
+        ? await prisma.user.findUnique({ where: { id: req.user.userId }, select: { fullName: true } })
+        : null;
+      const data = await attendanceService.confirmPickupAuthorization(
+        req.tenantId!,
+        req.params.id as string,
+        req.user!.userId,
+        actor?.fullName || 'Tarbiyachi'
+      );
+      return res.status(200).json({
+        success: true,
+        message: 'Bola topshirilgani tasdiqlandi va ota-onaga xabar yuborildi!',
+        data,
       });
     } catch (err) {
       next(err);

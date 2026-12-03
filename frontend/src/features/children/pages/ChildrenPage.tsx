@@ -21,6 +21,7 @@ export const ChildrenPage: React.FC = () => {
   const [groups, setGroups] = useState<KindergartenGroup[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
+  const [foodRestrictedOnly, setFoodRestrictedOnly] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -36,17 +37,21 @@ export const ChildrenPage: React.FC = () => {
   const filteredChildren = useMemo(() => {
     return childrenList.filter((c) => {
       if (groupFilter !== 'all' && c.groupName !== groupFilter) return false;
+      if (foodRestrictedOnly && !c.allergies && !c.dislikedFoods && !c.foodNote) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         return (
           c.fullName.toLowerCase().includes(q) ||
           c.parentName.toLowerCase().includes(q) ||
-          c.parentPhone.includes(q)
+          c.parentPhone.includes(q) ||
+          (c.parentUsername || '').toLowerCase().includes(q) ||
+          (c.allergies || '').toLowerCase().includes(q) ||
+          (c.dislikedFoods || '').toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [childrenList, groupFilter, searchQuery]);
+  }, [childrenList, groupFilter, foodRestrictedOnly, searchQuery]);
 
   const groupChipNames = useMemo(() => {
     const set = new Set<string>();
@@ -64,9 +69,12 @@ export const ChildrenPage: React.FC = () => {
       const created = await childrenApi.createChild(input);
       setChildrenList((prev) => [created, ...prev]);
       setIsModalOpen(false);
-      toast.success(`"${created.fullName}" bog‘chaga muvaffaqiyatli qabul qilindi!`);
-    } catch {
-      toast.error('Bolani qabul qilishda xatolik yuz berdi');
+      toast.success(
+        `"${created.fullName}" bog‘chaga qabul qilindi! Ota-ona logini: ${created.parentUsername || created.parentPhone}`
+      );
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Bolani qabul qilishda xatolik yuz berdi');
+      throw err;
     }
   };
 
@@ -126,6 +134,14 @@ export const ChildrenPage: React.FC = () => {
                   {gName}
                 </button>
               ))}
+              <button
+                type="button"
+                className={`chip ${foodRestrictedOnly ? 'active' : ''}`}
+                onClick={() => setFoodRestrictedOnly((prev) => !prev)}
+                style={foodRestrictedOnly ? { background: '#fef3c7', color: '#b45309', borderColor: '#f59e0b' } : undefined}
+              >
+                🍽 Allergiya / Yoqtirmaydigan ovqatlar
+              </button>
             </div>
           </div>
 

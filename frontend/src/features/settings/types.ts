@@ -12,4 +12,16 @@ export interface KindergartenSettings {
   smsNotificationsEnabled: boolean;
   morningCheckStrict: boolean;
   autoRemindDebtors: boolean;
+  autoInvoiceOnFirstDay: boolean;
+  sickDayDeductionEnabled: boolean;
+  sickDayDeductionMode: 'auto_daily' | 'fixed_amount';
+  sickDayFixedAmount: number;
+  billingWorkDaysPerMonth: number;
+  telegramBotEnabled: boolean;
+  debtReminderDayOfMonth: number;
+  directorDailySummaryEnabled: boolean;
+  parentDailyReportEnabled: boolean;
+  smsProviderMode: 'telegram_fallback' | 'external_sms';
+  telegramBotConfigured?: boolean;
+  telegramBotUsername?: string;
 }

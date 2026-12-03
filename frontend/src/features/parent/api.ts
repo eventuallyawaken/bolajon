@@ -8,6 +8,9 @@ import type {
   ParentPaymentCard,
   ParentPaymentItem,
   SubmitReceiptInput,
+  PickupAuthorizationRecord,
+  CreatePickupInput,
+  UpdateFoodPreferencesInput,
 } from './types';
 
 export const parentApi = {
@@ -59,5 +62,32 @@ export const parentApi = {
     input: { date: string; reason: string }
   ): Promise<void> {
     await http.post(`/parent/children/${childId}/absence-notice`, input);
+  },
+
+  async updateChildPreferences(
+    childId: string,
+    input: UpdateFoodPreferencesInput
+  ): Promise<{ id: string; allergies: string[]; dislikedFoods: string[]; foodNote: string }> {
+    const res = await http.patch(`/parent/children/${childId}/preferences`, input);
+    return res.data.data;
+  },
+
+  async getChildPickups(childId: string, date?: string): Promise<PickupAuthorizationRecord[]> {
+    const res = await http.get(`/parent/children/${childId}/pickups`, {
+      params: date ? { date } : undefined,
+    });
+    return res.data?.data || [];
+  },
+
+  async createChildPickup(
+    childId: string,
+    input: CreatePickupInput
+  ): Promise<PickupAuthorizationRecord> {
+    const res = await http.post(`/parent/children/${childId}/pickups`, input);
+    return res.data.data;
+  },
+
+  async cancelChildPickup(childId: string, pickupId: string): Promise<void> {
+    await http.delete(`/parent/children/${childId}/pickups/${pickupId}`);
   },
 };

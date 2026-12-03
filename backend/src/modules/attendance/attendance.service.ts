@@ -1,5 +1,8 @@
 import { prisma } from '../../config/db.js';
+import { NotFoundError, BadRequestError } from '../../common/errors/AppError.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { billingService } from '../payments/billing.service.js';
+import { getTashkentNow } from '../telegram/telegram.formatters.js';
 
 const HEALTH_STATUS_LABELS: Record<string, string> = {
   healthy: 'Sog‘lom',
@@ -46,6 +49,8 @@ export const attendanceService = {
         birthDate: c.birthDate.toISOString().slice(0, 10),
         photoUrl: '',
         allergies: c.allergies ? c.allergies.split(',').map((s) => s.trim()).filter(Boolean) : [],
+        dislikedFoods: c.dislikedFoods ? c.dislikedFoods.split(',').map((s) => s.trim()).filter(Boolean) : [],
+        foodNote: c.foodNote || '',
         medicalNotes: c.medicalNotes || '',
         parentName: primaryParent?.fullName || 'Ota-ona',
         parentPhone: primaryParent?.phone || '',
@@ -94,7 +99,14 @@ export const attendanceService = {
     const txResult = await prisma.$transaction(async (tx) => {
       // 1. Upsert attendance records
       for (const rec of input.records) {
-        const finalStatus = rec.isPresent ? (rec.status === 'absent' ? 'present' : rec.status) : 'absent';
+        const isSickHealth = ['flu', 'fever', 'quarantine', 'cold', 'complaint'].includes(rec.healthStatus);
+        const finalStatus = rec.isPresent
+          ? rec.status === 'absent' || rec.status === 'excused'
+            ? 'present'
+            : rec.status
+          : rec.status === 'excused' || isSickHealth
+            ? 'excused'
+            : 'absent';
         await tx.attendance.upsert({
           where: {
             childId_date: {
@@ -187,6 +199,14 @@ export const attendanceService = {
     });
 
     // 3. Targeted parent & nurse notifications when clinically notable or changed
+    const tenantRecord = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { features: true },
+    });
+    const tenantFeatures = (tenantRecord?.features as Record<string, any>) || {};
+    const arrivalAlertsEnabled = tenantFeatures.smsNotificationsEnabled !== false;
+    const { timeStr } = getTashkentNow();
+
     const childIds = input.records.map((r) => r.childId);
     const childrenRows = await prisma.child.findMany({
       where: { id: { in: childIds }, tenantId },
@@ -238,7 +258,21 @@ export const attendanceService = {
           link: '/parent/attendance',
           category: 'attendance',
         });
+      } else if (rec.isPresent && (!prev || !prev.isPresent) && arrivalAlertsEnabled) {
+        await notificationsService.notifyChildParents(tenantId, rec.childId, {
+          title: `Keldi xabari: ${childName}`,
+          message: `${input.date} soat ${timeStr} da ${childName} bog‘chaga keldi. Ertalabki harorat: ${rec.temperature}°C (Sog‘lom).`,
+          type: 'success',
+          link: '/parent/attendance',
+          category: 'attendance',
+        });
       }
+    }
+
+    // 4. Dynamically recalculate open monthly invoices if sick/excused attendance changed
+    const billingMonth = input.date.slice(0, 7);
+    for (const rec of input.records) {
+      await billingService.recalculateChildMonthlyInvoice(tenantId, rec.childId, billingMonth);
     }
 
     return txResult;
@@ -308,5 +342,102 @@ export const attendanceService = {
     }
 
     return this.getAttendance(tenantId, groupId, date);
+  },
+
+  async getPickupAuthorizations(
+    tenantId: string,
+    date: string,
+    groupId?: string,
+    branchId?: string
+  ) {
+    const items = await prisma.pickupAuthorization.findMany({
+      where: {
+        tenantId,
+        pickupDate: date,
+        status: { not: 'cancelled' },
+        child: {
+          deletedAt: null,
+          ...(groupId ? { groupId } : branchId ? { branchId } : {}),
+        },
+      },
+      include: {
+        child: {
+          select: {
+            id: true,
+            fullName: true,
+            allergies: true,
+            dislikedFoods: true,
+            group: { select: { id: true, name: true } },
+          },
+        },
+      },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    });
+
+    return items.map((p) => ({
+      id: p.id,
+      childId: p.childId,
+      childName: p.child.fullName,
+      groupId: p.child.group?.id || '',
+      groupName: p.child.group?.name || '',
+      personName: p.personName,
+      relation: p.relation,
+      phone: p.phone,
+      passportInfo: p.passportInfo || '',
+      photoUrl: p.photoUrl || '',
+      pickupDate: p.pickupDate,
+      expectedTime: p.expectedTime || '',
+      notes: p.notes || '',
+      status: p.status,
+      confirmedByName: p.confirmedByName || '',
+      pickedUpAt: p.pickedUpAt ? p.pickedUpAt.toISOString() : undefined,
+      createdAt: p.createdAt.toISOString(),
+    }));
+  },
+
+  async confirmPickupAuthorization(
+    tenantId: string,
+    id: string,
+    confirmedByUserId: string,
+    confirmedByName: string
+  ) {
+    const existing = await prisma.pickupAuthorization.findFirst({
+      where: { id, tenantId },
+      include: {
+        child: { select: { id: true, fullName: true } },
+      },
+    });
+    if (!existing) throw new NotFoundError('Olib ketish ruxsatnomasi topilmadi');
+    if (existing.status === 'cancelled') {
+      throw new BadRequestError('Bu ruxsatnoma ota-ona tomonidan bekor qilingan');
+    }
+
+    const now = new Date();
+    const { timeStr } = getTashkentNow();
+    const updated = await prisma.pickupAuthorization.update({
+      where: { id: existing.id },
+      data: {
+        status: 'picked_up',
+        confirmedByUserId,
+        confirmedByName,
+        pickedUpAt: now,
+      },
+    });
+
+    await notificationsService.notifyChildParents(tenantId, existing.childId, {
+      title: `Bog‘chadan olib ketildi: ${existing.child.fullName}`,
+      message: `${existing.child.fullName} soat ${timeStr} da ${existing.personName} (${existing.relation}, tel: ${existing.phone}) tomonidan bog‘chadan olib ketildi. Topshirdi: ${confirmedByName}.`,
+      type: 'success',
+      link: '/parent/attendance',
+      category: 'attendance',
+      photoUrl: existing.photoUrl || undefined,
+    });
+
+    return {
+      id: updated.id,
+      status: updated.status,
+      confirmedByName: updated.confirmedByName || confirmedByName,
+      pickedUpAt: updated.pickedUpAt?.toISOString(),
+    };
   },
 };

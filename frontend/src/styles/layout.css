@@ -328,3 +328,24 @@
     padding-right: 16px;
   }
 }
+
+/* iOS & Android Standalone PWA Safe-Area (only active in installed app mode) */
+@media (display-mode: standalone) {
+  .app-shell {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .sidebar {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+  }
+
+  .page-content {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+}

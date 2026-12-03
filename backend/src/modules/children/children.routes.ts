@@ -10,8 +10,8 @@ const router = Router();
 
 router.use(requireAuth, requireTenant);
 
-router.get('/', requireRole('director', 'teacher', 'nurse', 'accountant'), childrenController.getChildren);
-router.get('/:id', requireRole('director', 'teacher', 'nurse', 'accountant'), childrenController.getChildById);
+router.get('/', requireRole('director', 'teacher', 'nurse', 'accountant', 'chef'), childrenController.getChildren);
+router.get('/:id', requireRole('director', 'teacher', 'nurse', 'accountant', 'chef'), childrenController.getChildById);
 router.post('/', requireRole('director', 'teacher'), validate(createChildSchema), childrenController.createChild);
 router.patch('/:id', requireRole('director', 'teacher'), validate(updateChildSchema), childrenController.updateChild);
 router.delete('/:id', requireRole('director'), childrenController.deleteChild);

@@ -10,6 +10,7 @@ import {
   updateCardSchema,
   approvePaymentSchema,
   rejectPaymentSchema,
+  monthlyBillingSchema,
 } from './payments.schema.js';
 
 const router = Router();
@@ -24,6 +25,9 @@ router.delete('/cards/:id', paymentsController.deleteCard);
 router.get('/', paymentsController.getPayments);
 router.get('/kpis', paymentsController.getKpis);
 router.post('/', validate(createPaymentSchema), paymentsController.createPayment);
+router.post('/generate-monthly', validate(monthlyBillingSchema), paymentsController.generateMonthlyInvoices);
+router.post('/recalculate', validate(monthlyBillingSchema), paymentsController.recalculateMonthlyInvoices);
+router.post('/remind-debtors', validate(monthlyBillingSchema), paymentsController.remindDebtors);
 router.patch('/:id/approve', validate(approvePaymentSchema), paymentsController.approvePayment);
 router.patch('/:id/reject', validate(rejectPaymentSchema), paymentsController.rejectPayment);
 

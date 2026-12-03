@@ -9,10 +9,14 @@ export interface Child {
   groupName: string;
   parentName: string;
   parentPhone: string;
+  parentUsername?: string;
   status: ChildStatus;
   registeredDate: string;
   monthlyFee: string;
   debtAmount?: string;
+  allergies?: string;
+  dislikedFoods?: string;
+  foodNote?: string;
 }
 
 export interface CreateChildInput {
@@ -22,4 +26,9 @@ export interface CreateChildInput {
   groupName: string;
   parentName: string;
   parentPhone: string;
+  parentUsername: string;
+  parentPassword: string;
+  allergies?: string;
+  dislikedFoods?: string;
+  foodNote?: string;
 }

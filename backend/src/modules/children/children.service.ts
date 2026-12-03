@@ -1,5 +1,5 @@
 import { prisma } from '../../config/db.js';
-import { NotFoundError } from '../../common/errors/AppError.js';
+import { BadRequestError, NotFoundError } from '../../common/errors/AppError.js';
 import { hashPassword } from '../../common/utils/password.js';
 import { buildPhoneVariants, formatUzPhoneSpaced } from '../../common/utils/phone.js';
 import { notificationsService } from '../notifications/notifications.service.js';
@@ -31,9 +31,41 @@ export const childrenService = {
       orderBy: { createdAt: 'desc' },
     });
 
+    const parentPhoneVariants = Array.from(
+      new Set(
+        children
+          .map((c) => c.parents[0]?.parent?.phone)
+          .filter((p): p is string => Boolean(p))
+          .flatMap((p) => buildPhoneVariants(p))
+      )
+    );
+
+    const parentUsers = parentPhoneVariants.length
+      ? await prisma.user.findMany({
+          where: {
+            tenantId,
+            deletedAt: null,
+            phone: { in: parentPhoneVariants },
+          },
+          select: { phone: true, username: true },
+        })
+      : [];
+
+    const usernameByPhone = new Map<string, string>();
+    for (const u of parentUsers) {
+      if (u.username) {
+        for (const variant of buildPhoneVariants(u.phone)) {
+          usernameByPhone.set(variant, u.username);
+        }
+      }
+    }
+
     return children.map((c) => {
       const primaryParent = c.parents[0]?.parent;
       const latestPayment = c.payments[0];
+      const parentUsername = primaryParent?.phone
+        ? usernameByPhone.get(primaryParent.phone) || ''
+        : '';
 
       return {
         id: c.id,
@@ -44,11 +76,14 @@ export const childrenService = {
         groupName: c.group.name,
         parentName: primaryParent?.fullName || 'Noma’lum',
         parentPhone: primaryParent?.phone || '',
+        parentUsername,
         parentRelation: c.parents[0]?.relationType || 'Ota-onasi',
         balance: latestPayment?.status === 'overdue' ? -Number(c.monthlyFee) : 0,
         monthlyFee: Number(c.monthlyFee),
         status: c.status,
         allergies: c.allergies,
+        dislikedFoods: c.dislikedFoods,
+        foodNote: c.foodNote,
         medicalNotes: c.medicalNotes,
       };
     });
@@ -75,9 +110,14 @@ export const childrenService = {
     groupId: string;
     parentName: string;
     parentPhone: string;
+    parentUsername?: string;
+    parentLogin?: string;
+    parentPassword?: string;
     parentRelation: string;
     monthlyFee: number;
     allergies?: string;
+    dislikedFoods?: string;
+    foodNote?: string;
     medicalNotes?: string;
     address?: string;
   }) {
@@ -110,6 +150,9 @@ export const childrenService = {
 
     const finalBranchId = branchId || group.branchId;
     const finalGroupId = group.id;
+    const rawParentUsername = (input.parentUsername ?? input.parentLogin ?? '').trim().toLowerCase().replace(/^@/, '');
+    const normalizedParentUsername = rawParentUsername || undefined;
+    const rawParentPassword = input.parentPassword?.trim() || undefined;
 
     return prisma.$transaction(async (tx) => {
       // 1. Find or create parent
@@ -128,10 +171,25 @@ export const childrenService = {
         });
       }
 
-      // 1b. Ensure Parent user account exists and is active for portal/mobile login
+      // 1b. Check username uniqueness before creating/updating User
       const existingParentUser = await tx.user.findFirst({
         where: { phone: { in: phoneVariants } },
+        include: { role: { select: { slug: true } } },
       });
+
+      if (normalizedParentUsername) {
+        const dupUsernameUser = await tx.user.findFirst({
+          where: {
+            username: { equals: normalizedParentUsername, mode: 'insensitive' },
+            ...(existingParentUser ? { id: { not: existingParentUser.id } } : {}),
+          },
+        });
+        if (dupUsernameUser) {
+          throw new BadRequestError('Ushbu ota-ona logini tizimda band. Boshqa login kiriting.');
+        }
+      }
+
+      let savedParentUsername = existingParentUser?.username || '';
       if (!existingParentUser) {
         const parentRole = await tx.role.upsert({
           where: { tenantId_slug: { tenantId: 'system', slug: 'parent' } },
@@ -144,23 +202,40 @@ export const childrenService = {
             description: 'Ota-ona mobil ilova foydalanuvchisi',
           },
         });
-        const defaultHash = await hashPassword('Password123!');
-        await tx.user.create({
+        const passwordHash = await hashPassword(rawParentPassword || 'Password123!');
+        const createdUser = await tx.user.create({
           data: {
             tenantId,
             branchId: finalBranchId,
             roleId: parentRole.id,
             fullName: input.parentName,
             phone: formattedParentPhone,
-            passwordHash: defaultHash,
+            ...(normalizedParentUsername ? { username: normalizedParentUsername } : {}),
+            passwordHash,
             status: 'active',
           },
         });
-      } else if (existingParentUser.deletedAt || existingParentUser.status !== 'active') {
-        await tx.user.update({
-          where: { id: existingParentUser.id },
-          data: { deletedAt: null, status: 'active' },
-        });
+        savedParentUsername = createdUser.username || '';
+      } else {
+        const isParentAccount = ['parent', 'ota_ona'].includes(existingParentUser.role?.slug || '');
+        const nextPasswordHash =
+          isParentAccount && rawParentPassword
+            ? await hashPassword(rawParentPassword)
+            : undefined;
+        const shouldReactivate = existingParentUser.deletedAt || existingParentUser.status !== 'active';
+        const shouldUpdateUsername = Boolean(normalizedParentUsername && isParentAccount);
+
+        if (shouldReactivate || nextPasswordHash || shouldUpdateUsername) {
+          const updatedUser = await tx.user.update({
+            where: { id: existingParentUser.id },
+            data: {
+              ...(shouldReactivate ? { deletedAt: null, status: 'active' } : {}),
+              ...(shouldUpdateUsername ? { username: normalizedParentUsername } : {}),
+              ...(nextPasswordHash ? { passwordHash: nextPasswordHash } : {}),
+            },
+          });
+          savedParentUsername = updatedUser.username || savedParentUsername;
+        }
       }
 
       // 2. Create Child
@@ -174,9 +249,12 @@ export const childrenService = {
           gender: input.gender,
           monthlyFee: BigInt(input.monthlyFee),
           allergies: input.allergies,
+          dislikedFoods: input.dislikedFoods,
+          foodNote: input.foodNote,
           medicalNotes: input.medicalNotes,
           address: input.address,
         },
+        include: { group: { select: { name: true } } },
       });
 
       // 3. Link child & parent
@@ -189,7 +267,7 @@ export const childrenService = {
         },
       });
 
-      return child;
+      return { ...child, parentUsername: savedParentUsername };
     }).then(async (createdChild) => {
       await notificationsService.notifyChildParents(tenantId, createdChild.id, {
         title: `Farzandingiz ro‘yxatga olindi: ${createdChild.fullName}`,
@@ -198,7 +276,10 @@ export const childrenService = {
         link: '/parent',
         category: 'system',
       });
-      return createdChild;
+      return {
+        ...createdChild,
+        monthlyFee: Number(createdChild.monthlyFee),
+      };
     });
   },
 

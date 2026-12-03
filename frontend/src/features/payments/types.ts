@@ -4,8 +4,9 @@ export type PaymentMethod =
   | 'Bank o‘tkazmasi'
   | 'Naqd kassa'
   | 'card_transfer'
+  | 'invoice'
   | string;
-export type PaymentStatus = 'paid' | 'pending' | 'overdue' | 'rejected';
+export type PaymentStatus = 'paid' | 'pending' | 'overdue' | 'rejected' | 'settled';
 
 export type PaymentCardType = 'uzcard' | 'humo' | 'visa' | 'mastercard' | 'other';
 
@@ -47,6 +48,13 @@ export interface PaymentRecord {
   parentName: string;
   parentPhone: string;
   amount: number;
+  baseAmount?: number;
+  excusedDaysCount?: number;
+  deductionPerDay?: number;
+  deductionAmount?: number;
+  deductionReason?: string;
+  billingMonth?: string;
+  isAutoInvoice?: boolean;
   month: string;
   periodStart?: string;
   periodEnd?: string;
