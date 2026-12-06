@@ -6,6 +6,7 @@ import type { BranchItem, CreateBranchInput } from '@/features/branches/types';
 import { branchesApi } from '@/features/branches/api';
 import { BranchesSettingsSection } from '../components/BranchesSettingsSection';
 import { UserProfileSettingsSection } from '../components/UserProfileSettingsSection';
+import { CamerasSettingsSection } from '@/features/cameras/components/CamerasSettingsSection';
 import { CreateBranchModal } from '@/features/branches/components/CreateBranchModal';
 import { useAuthStore } from '@/shared/store/useAuthStore';
 import { Button } from '@/shared/ui/Button';
@@ -487,7 +488,16 @@ export const SettingsPage: React.FC = () => {
             </div>
           </form>
 
-          {/* 4th Section: Filiallar boshqaruvi va Yangi filial qo'shish */}
+          {/* 4th Section: Kameralar boshqaruvi va Jonli Kamera Player */}
+          <CamerasSettingsSection
+            camerasEnabled={settings.camerasEnabled ?? true}
+            hideCamerasOnWeekends={settings.hideCamerasOnWeekends ?? true}
+            onConfigChange={(patch) =>
+              setSettings((prev) => (prev ? { ...prev, ...patch } : prev))
+            }
+          />
+
+          {/* 5th Section: Filiallar boshqaruvi va Yangi filial qo'shish */}
           <BranchesSettingsSection
             branches={branches}
             onOpenAddModal={() => setIsBranchModalOpen(true)}

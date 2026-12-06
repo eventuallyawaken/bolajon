@@ -2,6 +2,7 @@ import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
 import { billingService, extractBillingConfig } from '../payments/billing.service.js';
 import { telegramService } from '../telegram/telegram.service.js';
+import { extractCameraConfig } from '../cameras/cameraPolicy.js';
 
 function extractMessagingConfig(featuresRaw: unknown) {
   const f = (featuresRaw as Record<string, any>) || {};
@@ -46,6 +47,7 @@ export const settingsService = {
       autoRemindDebtors: features.autoRemindDebtors !== undefined ? Boolean(features.autoRemindDebtors) : true,
       ...billingCfg,
       ...extractMessagingConfig(features),
+      ...extractCameraConfig(features),
     };
   },
 
@@ -73,6 +75,8 @@ export const settingsService = {
     directorDailySummaryEnabled?: boolean;
     parentDailyReportEnabled?: boolean;
     smsProviderMode?: 'telegram_fallback' | 'external_sms';
+    camerasEnabled?: boolean;
+    hideCamerasOnWeekends?: boolean;
   }) {
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -101,6 +105,8 @@ export const settingsService = {
       ...(input.directorDailySummaryEnabled !== undefined && { directorDailySummaryEnabled: input.directorDailySummaryEnabled }),
       ...(input.parentDailyReportEnabled !== undefined && { parentDailyReportEnabled: input.parentDailyReportEnabled }),
       ...(input.smsProviderMode !== undefined && { smsProviderMode: input.smsProviderMode }),
+      ...(input.camerasEnabled !== undefined && { camerasEnabled: input.camerasEnabled }),
+      ...(input.hideCamerasOnWeekends !== undefined && { hideCamerasOnWeekends: input.hideCamerasOnWeekends }),
     };
 
     const updated = await prisma.tenant.update({
@@ -142,6 +148,7 @@ export const settingsService = {
       autoRemindDebtors: updatedFeatures.autoRemindDebtors,
       ...billingCfg,
       ...extractMessagingConfig(updatedFeatures),
+      ...extractCameraConfig(updatedFeatures),
     };
   },
 };

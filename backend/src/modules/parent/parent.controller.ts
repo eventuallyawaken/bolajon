@@ -183,4 +183,14 @@ export const parentController = {
       next(err);
     }
   },
+
+  async getCameras(req: Request, res: Response, next: NextFunction) {
+    try {
+      const childId = req.query.childId as string | undefined;
+      const data = await parentService.getCameras(req.tenantId!, req.user!.userId, childId);
+      return res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  },
 };

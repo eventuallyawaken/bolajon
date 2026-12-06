@@ -50,5 +50,6 @@ router.post(
 );
 router.delete('/children/:childId/pickups/:pickupId', parentController.cancelChildPickup);
 router.get('/menu', parentController.getMenu);
+router.get('/cameras', parentController.getCameras);
 
 export default router;

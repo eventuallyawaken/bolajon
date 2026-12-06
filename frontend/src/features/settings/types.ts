@@ -24,4 +24,6 @@ export interface KindergartenSettings {
   smsProviderMode: 'telegram_fallback' | 'external_sms';
   telegramBotConfigured?: boolean;
   telegramBotUsername?: string;
+  camerasEnabled?: boolean;
+  hideCamerasOnWeekends?: boolean;
 }

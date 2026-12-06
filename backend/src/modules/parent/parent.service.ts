@@ -9,6 +9,7 @@ import {
 import { notificationsService } from '../notifications/notifications.service.js';
 import { telegramService } from '../telegram/telegram.service.js';
 import { getTashkentNow } from '../telegram/telegram.formatters.js';
+import { extractCameraConfig, getTashkentWeekendStatus } from '../cameras/cameraPolicy.js';
 
 export const parentService = {
   async findParentIdsByUser(tenantId: string, userId: string): Promise<{ ids: string[]; phone: string }> {
@@ -806,5 +807,93 @@ export const parentService = {
     });
 
     return { id: existing.id, status: 'cancelled' };
+  },
+
+  async getCameras(
+    tenantId: string,
+    userId: string,
+    childId?: string,
+    referenceDate?: Date
+  ) {
+    const [tenant, myChildren] = await Promise.all([
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { features: true } }),
+      this.getMyChildren(tenantId, userId),
+    ]);
+
+    const cfg = extractCameraConfig(tenant?.features);
+    const { weekdayShort, isWeekend } = getTashkentWeekendStatus(referenceDate);
+
+    if (!cfg.camerasEnabled) {
+      return {
+        status: 'disabled_by_director' as const,
+        message: 'Kameralar bosh direktor tomonidan vaqtincha o‘chirilgan',
+        camerasEnabled: false,
+        hideCamerasOnWeekends: cfg.hideCamerasOnWeekends,
+        isWeekend,
+        weekdayShort,
+        cameras: [],
+      };
+    }
+
+    if (cfg.hideCamerasOnWeekends && isWeekend) {
+      return {
+        status: 'weekend' as const,
+        message: 'Bugun dam olish kuni, kameralar ish kunlarida ko‘rsatiladi',
+        camerasEnabled: true,
+        hideCamerasOnWeekends: true,
+        isWeekend: true,
+        weekdayShort,
+        cameras: [],
+      };
+    }
+
+    let targetChildren = myChildren;
+    if (childId) {
+      await this.verifyChildAccess(tenantId, userId, childId);
+      targetChildren = myChildren.filter((c) => c.id === childId);
+    }
+
+    const groupIds = Array.from(new Set(targetChildren.map((c) => c.groupId).filter(Boolean)));
+    const branchIds = Array.from(new Set(targetChildren.map((c) => c.branchId).filter(Boolean)));
+
+    const list = await prisma.camera.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        isActive: true,
+        AND: [
+          groupIds.length > 0
+            ? { OR: [{ groupId: { in: groupIds } }, { groupId: null }] }
+            : { groupId: null },
+          branchIds.length > 0
+            ? { OR: [{ branchId: { in: branchIds } }, { branchId: null }] }
+            : { branchId: null },
+        ],
+      },
+      include: {
+        group: { select: { name: true } },
+        branch: { select: { name: true } },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return {
+      status: 'available' as const,
+      message: '',
+      camerasEnabled: true,
+      hideCamerasOnWeekends: cfg.hideCamerasOnWeekends,
+      isWeekend: false,
+      weekdayShort,
+      cameras: list.map((cam) => ({
+        id: cam.id,
+        name: cam.name,
+        location: cam.location || '',
+        streamUrl: cam.streamUrl,
+        streamType: cam.streamType || 'hls',
+        groupId: cam.groupId || null,
+        groupName: cam.group?.name || 'Umumiy hudud',
+        branchName: cam.branch?.name || '',
+      })),
+    };
   },
 };

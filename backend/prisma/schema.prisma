@@ -55,6 +55,7 @@ model Tenant {
   notifications        Notification[]
   paymentCards         PaymentCard[]
   pickupAuthorizations PickupAuthorization[]
+  cameras              Camera[]
 
   @@map("tenants")
 }
@@ -93,6 +94,7 @@ model Branch {
   groups       Group[]
   children     Child[]
   paymentCards PaymentCard[]
+  cameras      Camera[]
 
   @@map("branches")
 }
@@ -204,6 +206,7 @@ model Group {
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   branch   Branch   @relation(fields: [branchId], references: [id])
   children Child[]
+  cameras  Camera[]
 
   @@map("groups")
 }
@@ -536,4 +539,32 @@ model PickupAuthorization {
   @@index([tenantId, pickupDate])
   @@index([childId, pickupDate])
   @@map("pickup_authorizations")
+}
+
+// -------------------------------------------------------------
+// 9. CAMERAS (Kuzatuv kameralari)
+// -------------------------------------------------------------
+
+model Camera {
+  id         String    @id @default(uuid())
+  tenantId   String    @map("tenant_id")
+  branchId   String?   @map("branch_id")
+  groupId    String?   @map("group_id")
+  name       String
+  location   String?
+  streamUrl  String    @map("stream_url")
+  streamType String    @default("hls") @map("stream_type") // hls | video | mjpeg | iframe
+  isActive   Boolean   @default(true) @map("is_active")
+  sortOrder  Int       @default(0) @map("sort_order")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  group  Group?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, deletedAt])
+  @@index([groupId])
+  @@map("cameras")
 }

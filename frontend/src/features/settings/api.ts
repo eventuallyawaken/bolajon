@@ -31,6 +31,8 @@ export const settingsApi = {
         directorDailySummaryEnabled: true,
         parentDailyReportEnabled: true,
         smsProviderMode: 'telegram_fallback',
+        camerasEnabled: true,
+        hideCamerasOnWeekends: true,
       };
     }
   },

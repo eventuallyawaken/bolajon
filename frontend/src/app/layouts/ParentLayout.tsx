@@ -36,6 +36,8 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
         return t('parent.title.attendance');
       case '/parent/menu':
         return t('parent.title.menu');
+      case '/parent/cameras':
+        return t('parent.title.cameras');
       case '/parent/payments':
         return t('parent.title.payments');
       case '/parent/profile':
@@ -49,6 +51,7 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
     { to: '/parent', label: t('parent.nav.overview') },
     { to: '/parent/attendance', label: t('parent.nav.attendance') },
     { to: '/parent/menu', label: t('parent.nav.menu') },
+    { to: '/parent/cameras', label: t('parent.nav.cameras') },
     { to: '/parent/payments', label: t('parent.nav.payments') },
     { to: '/parent/profile', label: t('parent.nav.profile') },
   ];

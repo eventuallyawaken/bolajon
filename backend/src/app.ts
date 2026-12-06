@@ -24,6 +24,7 @@ import notificationsRoutes from './modules/notifications/notifications.routes.js
 import parentRoutes from './modules/parent/parent.routes.js';
 import medicalRoutes from './modules/medical/medical.routes.js';
 import telegramRoutes from './modules/telegram/telegram.routes.js';
+import camerasRoutes from './modules/cameras/cameras.routes.js';
 
 export const createApp = (): Application => {
   const app = express();
@@ -62,6 +63,7 @@ export const createApp = (): Application => {
     app.use(`${prefix}/parent`, parentRoutes);
     app.use(`${prefix}/medical`, medicalRoutes);
     app.use(`${prefix}/telegram`, telegramRoutes);
+    app.use(`${prefix}/cameras`, camerasRoutes);
   };
 
   mountRoutes('/api');

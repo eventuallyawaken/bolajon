@@ -25,5 +25,7 @@ export const updateSettingsSchema = z.object({
     directorDailySummaryEnabled: z.boolean().optional(),
     parentDailyReportEnabled: z.boolean().optional(),
     smsProviderMode: z.enum(['telegram_fallback', 'external_sms']).optional(),
+    camerasEnabled: z.boolean().optional(),
+    hideCamerasOnWeekends: z.boolean().optional(),
   }),
 });

@@ -28,6 +28,7 @@ import { ParentPortalProvider } from './features/parent/context/ParentPortalCont
 import { ParentOverviewPage } from './features/parent/pages/ParentOverviewPage';
 import { ParentAttendancePage } from './features/parent/pages/ParentAttendancePage';
 import { ParentMenuPage } from './features/parent/pages/ParentMenuPage';
+import { ParentCamerasPage } from './features/parent/pages/ParentCamerasPage';
 import { ParentPaymentsPage } from './features/parent/pages/ParentPaymentsPage';
 import { ParentProfilePage } from './features/parent/pages/ParentProfilePage';
 import { IosInstallBanner } from './shared/ui/IosInstallBanner';
@@ -248,6 +249,7 @@ export function App() {
           <Route index element={<ParentOverviewPage />} />
           <Route path="attendance" element={<ParentAttendancePage />} />
           <Route path="menu" element={<ParentMenuPage />} />
+          <Route path="cameras" element={<ParentCamerasPage />} />
           <Route path="payments" element={<ParentPaymentsPage />} />
           <Route path="profile" element={<ParentProfilePage />} />
         </Route>
