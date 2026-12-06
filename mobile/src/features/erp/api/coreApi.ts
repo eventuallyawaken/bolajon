@@ -15,7 +15,9 @@ export const coreApi = {
   async getDashboardStats(): Promise<DashboardData> {
     if (useServerConfig.getState().useMock) {
       return {
-        branchName: 'Chilonzor filiali',
+        hasBranches: false,
+        organizationName: 'Bolajon Ziyo MTT',
+        branchName: '',
         greetingUser: 'Direktor',
         todayDate: new Date().toISOString().slice(0, 10),
         kpis: [
@@ -40,9 +42,19 @@ export const coreApi = {
     }
     const res = await http.get('/dashboard/stats');
     const d = res.data?.data || {};
-    if (d.kpis) return d;
+    const hasBranches = Boolean(d.hasBranches);
+    if (d.kpis) {
+      return {
+        ...d,
+        hasBranches,
+        organizationName: d.organizationName || 'Bolajon ERP',
+        branchName: hasBranches ? d.branchName || '' : '',
+      };
+    }
     return {
-      branchName: d.branchName || 'Asosiy filial',
+      hasBranches,
+      organizationName: d.organizationName || 'Bolajon ERP',
+      branchName: hasBranches ? d.branchName || '' : '',
       greetingUser: d.greetingUser || 'Rahbariyat',
       todayDate: new Date().toISOString().slice(0, 10),
       kpis: [

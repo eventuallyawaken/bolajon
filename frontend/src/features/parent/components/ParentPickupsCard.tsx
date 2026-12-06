@@ -49,7 +49,7 @@ export const ParentPickupsCard: React.FC<ParentPickupsCardProps> = ({
           {t('pickup.empty')}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
           {pickups.map((p) => {
             const isPickedUp = p.status === 'picked_up';
             return (

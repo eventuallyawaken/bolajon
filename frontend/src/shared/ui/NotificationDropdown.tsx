@@ -40,36 +40,21 @@ export const NotificationDropdown: React.FC = () => {
   return (
     <div
       ref={dropdownRef}
-      style={{
-        position: 'absolute',
-        top: '52px',
-        right: '0',
-        width: '380px',
-        maxHeight: '480px',
-        background: '#ffffff',
-        borderRadius: '14px',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-        border: '1px solid #e2e8f0',
-        zIndex: 1000,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        animation: 'fadeIn 0.15s ease-out',
-      }}
+      className="notif-dropdown-panel"
     >
       {/* Header */}
       <div
         style={{
           padding: '14px 18px',
-          borderBottom: '1px solid #f1f5f9',
+          borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          background: '#f8fafc',
+          background: 'var(--bg-subtle)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>
+          <span style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-primary)' }}>
             Bildirishnomalar
           </span>
           {unreadCount > 0 && (
@@ -128,8 +113,8 @@ export const NotificationDropdown: React.FC = () => {
                 }}
                 style={{
                   padding: '12px 18px',
-                  borderBottom: '1px solid #f8fafc',
-                  background: n.isRead ? '#ffffff' : '#f0fdfa',
+                  borderBottom: '1px solid var(--border-subtle)',
+                  background: n.isRead ? 'var(--bg-surface)' : 'var(--brand-soft)',
                   cursor: 'pointer',
                   display: 'flex',
                   gap: '12px',
@@ -154,14 +139,14 @@ export const NotificationDropdown: React.FC = () => {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 }}>
-                    <span style={{ fontSize: '13px', fontWeight: n.isRead ? '600' : '700', color: '#0f172a' }}>
+                    <span style={{ fontSize: '13px', fontWeight: n.isRead ? '600' : '700', color: 'var(--text-primary)' }}>
                       {n.title}
                     </span>
-                    <span style={{ fontSize: '10.5px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                       {n.timeAgo}
                     </span>
                   </div>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b', lineHeight: 1.4 }}>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                     {n.message}
                   </p>
                 </div>

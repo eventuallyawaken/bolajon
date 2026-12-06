@@ -11,7 +11,7 @@ interface RecentPaymentsWidgetProps {
 export const RecentPaymentsWidget: React.FC<RecentPaymentsWidgetProps> = ({ payments }) => {
   const { t } = useT();
   return (
-    <div className="card">
+    <div className="card payments-widget-card">
       <div className="card-header">
         <div>
           <h3 className="card-title">{t('dash.recentPaymentsTitle')}</h3>

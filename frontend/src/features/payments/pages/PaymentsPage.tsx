@@ -150,7 +150,7 @@ export const PaymentsPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Financial KPIs */}
       {kpis && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 16 }}>
           <div className="card" style={{ padding: 18 }}>
             <span className="text-muted" style={{ fontSize: 12, fontWeight: 600 }}>{t('payments.monthlyRev')}</span>
             <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 4 }}>
@@ -234,7 +234,7 @@ export const PaymentsPage: React.FC = () => {
           {/* Filter and Search Bar */}
           <div className="card" style={{ padding: '16px 20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1, minWidth: 280, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flex: '1 1 240px', minWidth: 0, maxWidth: '100%', flexWrap: 'wrap' }}>
                 <div className="search-box" style={{ width: 280 }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="11" cy="11" r="8"></circle>

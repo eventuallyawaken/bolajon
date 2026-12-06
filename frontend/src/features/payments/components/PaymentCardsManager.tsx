@@ -105,7 +105,7 @@ export const PaymentCardsManager: React.FC<PaymentCardsManagerProps> = ({
           </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
           {cards.map((card) => {
             const meta = CARD_TYPE_META[card.cardType] || CARD_TYPE_META.other;
             return (

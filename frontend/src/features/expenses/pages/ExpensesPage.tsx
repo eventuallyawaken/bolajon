@@ -48,7 +48,7 @@ export const ExpensesPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Cash Register Balances */}
       {summary && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
           <div className="card" style={{ padding: 18, borderLeft: '4px solid #10b981' }}>
             <span className="text-muted" style={{ fontSize: 12, fontWeight: 600 }}>{t('expenses.cashBalance')}</span>
             <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', marginTop: 4 }}>

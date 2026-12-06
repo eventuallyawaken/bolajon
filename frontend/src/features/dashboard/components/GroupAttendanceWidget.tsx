@@ -15,7 +15,7 @@ export const GroupAttendanceWidget: React.FC<GroupAttendanceWidgetProps> = ({
 }) => {
   const { t } = useT();
   return (
-    <div className="card">
+    <div className="card attendance-widget-card">
       <div className="card-header">
         <div>
           <h3 className="card-title">{t('dash.groupAttendanceTitle')}</h3>

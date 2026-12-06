@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import type { DashboardData, DashboardKpiItem } from '../types';
 import { dashboardApi } from '../api';
+import { branchesApi } from '@/features/branches/api';
 import { DashboardKpis } from '../components/DashboardKpis';
 import { GroupAttendanceWidget } from '../components/GroupAttendanceWidget';
 import { RecentPaymentsWidget } from '../components/RecentPaymentsWidget';
@@ -11,6 +12,8 @@ import { useT } from '@/shared/i18n';
 export const DashboardPage: React.FC = () => {
   const { t } = useT();
   const user = useAuthStore((s) => s.user);
+  const tenant = useAuthStore((s) => s.tenant);
+  const activeBranchId = useAuthStore((s) => s.activeBranchId);
   const role = normalizeRole(user?.role);
   const isAccountant = role === 'accountant';
   const canMarkAttendance = role === 'director';
@@ -19,11 +22,15 @@ export const DashboardPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    dashboardApi.getDashboardData().then((res) => {
-      setData(res);
-      setIsLoading(false);
-    });
-  }, []);
+    const loadDashboard = () => {
+      dashboardApi.getDashboardData().then((res) => {
+        setData(res);
+        setIsLoading(false);
+      });
+    };
+    loadDashboard();
+    return branchesApi.subscribe(loadDashboard);
+  }, [activeBranchId]);
 
   const displayedKpis: DashboardKpiItem[] = useMemo(() => {
     if (!data) return [];
@@ -78,10 +85,48 @@ export const DashboardPage: React.FC = () => {
         <div>
           <h2 className="page-hero-title">{t('dash.greeting', { name: data.greetingUser })}</h2>
           <p className="page-hero-sub">
-            <strong id="activeBranchLabel">{data.branchName}</strong> {t('dash.subtitleSuffix')} — {data.todayDate}
+            {data.hasBranches && data.branchName ? (
+              <>
+                <strong id="activeBranchLabel">{data.branchName}</strong> {t('dash.subtitleSuffix')}
+              </>
+            ) : (
+              <>
+                <strong>{data.organizationName || tenant?.name || 'Bolajon ERP'}</strong> {t('dash.subtitleSuffix')}
+              </>
+            )}{' '}
+            — {data.todayDate}
           </p>
+          {!isAccountant && (
+            <div className="hero-revenue-pill">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="6" width="20" height="14" rx="2" />
+                <path d="M2 10h20" />
+                <circle cx="17" cy="14" r="1" />
+              </svg>
+              <span>
+                {t('dash.monthlyRevenue')}:{' '}
+                <strong className="tabular-nums">
+                  {data.financeSummary
+                    ? `${Number(data.financeSummary.monthlyRevenue || 0).toLocaleString('ru-RU')} ${t('common.currency')}`
+                    : data.kpis?.[3]?.value || `0 ${t('common.currency')}`}
+                </strong>
+              </span>
+            </div>
+          )}
         </div>
         <div className="page-hero-actions">
+          {!isAccountant && (
+            <Link
+              to="/children"
+              className="btn btn-soft mobile-only-admit-pill"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>{t('topbar.admitChild').replace(/^\+\s*/, '')}</span>
+            </Link>
+          )}
           {canMarkAttendance && (
             <Link to="/attendance" className="btn btn-secondary">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14 }}>
@@ -145,7 +190,7 @@ export const DashboardPage: React.FC = () => {
       <DashboardKpis kpis={displayedKpis} />
 
       {/* 2-column grid for Attendance (read-only for Accountant) & Recent Payments */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px' }}>
+      <div className="dashboard-widgets-grid">
         <GroupAttendanceWidget
           groups={data.groupAttendance}
           showDetailButton={canMarkAttendance}

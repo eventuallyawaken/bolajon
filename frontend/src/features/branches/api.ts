@@ -4,13 +4,23 @@ import type { BranchItem, CreateBranchInput } from './types';
 const listeners = new Set<() => void>();
 
 export const branchesApi = {
-  async getBranches(): Promise<BranchItem[]> {
+  async getBranchState(): Promise<{ branches: BranchItem[]; hasBranches: boolean }> {
     try {
       const res = await http.get('/branches');
-      return res.data.data || [];
+      const branches: BranchItem[] = res.data.data || [];
+      const hasBranches =
+        typeof res.data?.hasBranches === 'boolean'
+          ? res.data.hasBranches
+          : branches.length > 1;
+      return { branches, hasBranches };
     } catch {
-      return [];
+      return { branches: [], hasBranches: false };
     }
+  },
+
+  async getBranches(): Promise<BranchItem[]> {
+    const { branches } = await this.getBranchState();
+    return branches;
   },
 
   async createBranch(input: CreateBranchInput): Promise<BranchItem> {

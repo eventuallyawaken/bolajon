@@ -39,6 +39,8 @@ export interface DashboardFinanceSummary {
 }
 
 export interface DashboardData {
+  hasBranches?: boolean;
+  organizationName?: string;
   branchName: string;
   greetingUser: string;
   todayDate: string;

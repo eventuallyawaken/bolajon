@@ -58,7 +58,7 @@ export const ParentProfilePage: React.FC = () => {
           {childrenList.length === 0 ? (
             <p className="text-muted" style={{ margin: 0 }}>{t('parent.noChildrenDesc')}</p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
               {childrenList.map((child) => (
                 <div
                   key={child.id}

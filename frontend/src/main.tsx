@@ -11,6 +11,7 @@ import '@/styles/pages/dashboard.css';
 import '@/styles/pages/attendance.css';
 import '@/styles/pages/finance.css';
 import '@/styles/pages/child-profile.css';
+import '@/styles/mobile.css';
 import 'react-toastify/dist/ReactToastify.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

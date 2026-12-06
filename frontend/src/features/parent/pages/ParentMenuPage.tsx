@@ -112,7 +112,7 @@ export const ParentMenuPage: React.FC = () => {
           <p className="text-muted" style={{ margin: 0 }}>{t('parent.menuEmpty')}</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 18 }}>
           {meals.map((meal) => {
             const matchedAllergens = checkAllergyMatch(meal);
             const matchedDislikes = checkDislikedMatch(meal);

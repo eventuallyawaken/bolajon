@@ -171,7 +171,7 @@ export const UserProfileSettingsSection: React.FC = () => {
         onRemove={handleRemoveAvatar}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 24 }}>
         {/* Profile / Login Change Card */}
         <form
           onSubmit={handleUpdateProfile}

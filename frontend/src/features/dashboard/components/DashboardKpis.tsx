@@ -13,16 +13,27 @@ const KPI_LABEL_KEYS: Record<string, TranslationKey> = {
   '4': 'dash.monthlyRevenue',
 };
 
+const KPI_MOBILE_LABEL_KEYS: Record<string, TranslationKey> = {
+  '1': 'dash.mobileChildren',
+  '2': 'dash.mobileAttendance',
+  '3': 'dash.mobileTeacher',
+  '4': 'dash.monthlyRevenue',
+};
+
 export const DashboardKpis: React.FC<DashboardKpisProps> = ({ kpis }) => {
   const { t } = useT();
   return (
-    <section className="kpi-grid" aria-label={t('title.dashboard')}>
+    <section className="kpi-grid dashboard-director-kpis" aria-label={t('title.dashboard')}>
       {kpis.map((kpi) => {
         const labelText = KPI_LABEL_KEYS[kpi.id] ? t(KPI_LABEL_KEYS[kpi.id]) : kpi.label;
+        const mobileLabelText = KPI_MOBILE_LABEL_KEYS[kpi.id] ? t(KPI_MOBILE_LABEL_KEYS[kpi.id]) : labelText;
         return (
           <article key={kpi.id} className="kpi-card">
             <div className="kpi-top">
-              <span className="kpi-label">{labelText}</span>
+              <span className="kpi-label">
+                <span className="kpi-label-desktop">{labelText}</span>
+                <span className="kpi-label-mobile">{mobileLabelText}</span>
+              </span>
             <div className={`kpi-icon kpi-icon-${kpi.colorClass}`}>
               {kpi.colorClass === 'teal' && (
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -11,6 +11,14 @@ import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 import { LanguageSelector } from '@/shared/ui/LanguageSelector';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
 import { useT, type TranslationKey } from '@/shared/i18n';
+import {
+  MobileBrandHeader,
+  MobileBottomNav,
+  MobileNavIcons,
+  SidebarMobileTools,
+  type MobileNavSlot,
+  type MobileCenterAction,
+} from '@/shared/ui/MobileNavChrome';
 
 interface ErpLayoutProps {
   children?: React.ReactNode;
@@ -43,21 +51,28 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState(activeBranchId || '');
   const [branches, setBranches] = useState<BranchItem[]>([]);
+  const [hasBranches, setHasBranches] = useState(false);
 
   const realRole = normalizeRole(user?.role);
 
   useEffect(() => {
-    branchesApi.getBranches().then((list) => {
-      setBranches(list);
-      if (list[0]) {
-        const branchToUse = activeBranchId || list[0].id;
-        setSelectedBranch(branchToUse);
-        if (!activeBranchId) setActiveBranchId(branchToUse);
-      }
-    });
-    return branchesApi.subscribe(() => {
-      branchesApi.getBranches().then(setBranches);
-    });
+    const syncBranches = () => {
+      branchesApi.getBranchState().then(({ branches: list, hasBranches: nextHas }) => {
+        setBranches(list);
+        setHasBranches(nextHas);
+        if (list[0]) {
+          const branchToUse =
+            activeBranchId && list.some((b) => b.id === activeBranchId)
+              ? activeBranchId
+              : list[0].id;
+          setSelectedBranch(branchToUse);
+          if (activeBranchId !== branchToUse) setActiveBranchId(branchToUse);
+        }
+      });
+    };
+
+    syncBranches();
+    return branchesApi.subscribe(syncBranches);
   }, [activeBranchId, setActiveBranchId]);
 
   // Request browser notification permission upon site entry & start real-time monitoring
@@ -162,25 +177,27 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
           </div>
         </div>
 
-        {/* Filial tanlagich */}
-        <div className="branch-switcher">
-          <select
-            className="branch-select"
-            value={selectedBranch}
-            onChange={(e) => {
-              const val = e.target.value;
-              setSelectedBranch(val);
-              setActiveBranchId(val);
-              toast.info(`Filial: ${e.target.selectedOptions[0].text}`);
-            }}
-          >
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* Filial tanlagich (faqat filial qo‘shilgandan keyin ko‘rinadi) */}
+        {hasBranches && branches.length > 0 && (
+          <div className="branch-switcher">
+            <select
+              className="branch-select"
+              value={selectedBranch}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedBranch(val);
+                setActiveBranchId(val);
+                toast.info(`Filial: ${e.target.selectedOptions[0].text}`);
+              }}
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Sidebar Navigatsiya */}
         <nav className="sidebar-nav">
@@ -210,6 +227,8 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
               );
             })}
         </nav>
+
+        <SidebarMobileTools />
 
         {/* User Profile */}
         <div className="sidebar-footer" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
@@ -302,20 +321,40 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
                 <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
               </svg>
             </button>
+            <MobileBrandHeader
+              variant="erp"
+              subtitle={
+                currentPath === '/dashboard' || currentPath === '/'
+                  ? t('topbar.brandSub')
+                  : getPageTitle()
+              }
+              onClick={() =>
+                navigate(
+                  ['director', 'accountant'].includes(realRole)
+                    ? '/dashboard'
+                    : realRole === 'nurse' || realRole === 'guard'
+                    ? '/attendance'
+                    : realRole === 'chef'
+                    ? '/warehouse'
+                    : '/children'
+                )
+              }
+            />
             <h1 className="page-title">{getPageTitle()}</h1>
           </div>
 
           <div className="topbar-right">
-            <div className="search-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input type="search" placeholder={t('common.search')} />
-            </div>
+            <div className="topbar-desktop-only">
+              <div className="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input type="search" placeholder={t('common.search')} />
+              </div>
 
-            {/* Language & Theme Controls */}
-            <LanguageSelector />
-            <ThemeToggle />
+              <LanguageSelector />
+              <ThemeToggle />
+            </div>
 
             <div style={{ position: 'relative' }}>
               <button
@@ -354,13 +393,15 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
             </div>
 
             {['director', 'teacher'].includes(realRole) && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigate('/children')}
-              >
-                {t('topbar.admitChild')}
-              </button>
+              <div className="topbar-desktop-only">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigate('/children')}
+                >
+                  {t('topbar.admitChild')}
+                </button>
+              </div>
             )}
 
             <button
@@ -385,6 +426,217 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
         </header>
 
         <main className="page-content">{children}</main>
+
+        {(() => {
+          const go = (path: string) => {
+            setIsMobileSidebarOpen(false);
+            navigate(path);
+          };
+
+          const navMap: Record<
+            string,
+            {
+              left: [MobileNavSlot, MobileNavSlot];
+              center: MobileCenterAction;
+              right: MobileNavSlot;
+            }
+          > = {
+            accountant: {
+              left: [
+                {
+                  key: 'dashboard',
+                  label: t('nav.mobileHome'),
+                  icon: MobileNavIcons.home,
+                  active: currentPath === '/dashboard',
+                  onClick: () => go('/dashboard'),
+                },
+                {
+                  key: 'payments',
+                  label: t('nav.mobilePayments'),
+                  icon: MobileNavIcons.payments,
+                  active: currentPath === '/payments',
+                  onClick: () => go('/payments'),
+                },
+              ],
+              center: {
+                label: t('nav.expenses'),
+                onClick: () => go('/expenses'),
+              },
+              right: {
+                key: 'warehouse',
+                label: t('nav.mobileWarehouse'),
+                icon: MobileNavIcons.warehouse,
+                active: currentPath === '/warehouse',
+                onClick: () => go('/warehouse'),
+              },
+            },
+            teacher: {
+              left: [
+                {
+                  key: 'children',
+                  label: t('dash.mobileChildren'),
+                  icon: MobileNavIcons.home,
+                  active: currentPath === '/children',
+                  onClick: () => go('/children'),
+                },
+                {
+                  key: 'attendance',
+                  label: t('nav.mobileAttendance'),
+                  icon: MobileNavIcons.attendance,
+                  active: currentPath === '/attendance',
+                  onClick: () => go('/attendance'),
+                },
+              ],
+              center: {
+                label: t('topbar.admitChild'),
+                onClick: () => go('/children'),
+              },
+              right: {
+                key: 'groups',
+                label: t('nav.mobileGroups'),
+                icon: MobileNavIcons.groups,
+                active: currentPath === '/groups',
+                onClick: () => go('/groups'),
+              },
+            },
+            nurse: {
+              left: [
+                {
+                  key: 'attendance',
+                  label: t('nav.mobileAttendance'),
+                  icon: MobileNavIcons.attendance,
+                  active: currentPath === '/attendance',
+                  onClick: () => go('/attendance'),
+                },
+                {
+                  key: 'children',
+                  label: t('dash.mobileChildren'),
+                  icon: MobileNavIcons.groups,
+                  active: currentPath === '/children',
+                  onClick: () => go('/children'),
+                },
+              ],
+              center: {
+                label: t('nav.mobileMedical'),
+                icon: MobileNavIcons.medical,
+                onClick: () => go('/medical'),
+              },
+              right: {
+                key: 'medical',
+                label: t('nav.mobileMedical'),
+                icon: MobileNavIcons.medical,
+                active: currentPath === '/medical',
+                onClick: () => go('/medical'),
+              },
+            },
+            chef: {
+              left: [
+                {
+                  key: 'warehouse',
+                  label: t('nav.mobileWarehouse'),
+                  icon: MobileNavIcons.warehouse,
+                  active: currentPath === '/warehouse',
+                  onClick: () => go('/warehouse'),
+                },
+                {
+                  key: 'children',
+                  label: t('dash.mobileChildren'),
+                  icon: MobileNavIcons.groups,
+                  active: currentPath === '/children',
+                  onClick: () => go('/children'),
+                },
+              ],
+              center: {
+                label: t('nav.mobileWarehouse'),
+                onClick: () => go('/warehouse'),
+              },
+              right: {
+                key: 'settings',
+                label: t('nav.settings'),
+                icon: MobileNavIcons.home,
+                active: currentPath === '/settings',
+                onClick: () => go('/settings'),
+              },
+            },
+            guard: {
+              left: [
+                {
+                  key: 'attendance',
+                  label: t('nav.mobileAttendance'),
+                  icon: MobileNavIcons.attendance,
+                  active: currentPath === '/attendance',
+                  onClick: () => go('/attendance'),
+                },
+                {
+                  key: 'home',
+                  label: t('nav.mobileHome'),
+                  icon: MobileNavIcons.home,
+                  active: currentPath === '/attendance',
+                  onClick: () => go('/attendance'),
+                },
+              ],
+              center: {
+                label: t('nav.mobileAttendance'),
+                icon: MobileNavIcons.attendance,
+                onClick: () => go('/attendance'),
+              },
+              right: {
+                key: 'settings',
+                label: t('nav.settings'),
+                icon: MobileNavIcons.groups,
+                active: currentPath === '/settings',
+                onClick: () => go('/settings'),
+              },
+            },
+          };
+
+          const config = navMap[realRole] ?? {
+            left: [
+              {
+                key: 'dashboard',
+                label: t('nav.mobileHome'),
+                icon: MobileNavIcons.home,
+                active: currentPath === '/dashboard' || currentPath === '/',
+                onClick: () => go('/dashboard'),
+              },
+              {
+                key: 'attendance',
+                label: t('nav.mobileAttendance'),
+                icon: MobileNavIcons.attendance,
+                active: currentPath === '/attendance',
+                onClick: () => go('/attendance'),
+              },
+            ],
+            center: {
+              label: t('topbar.admitChild'),
+              onClick: () => go('/children'),
+            },
+            right: {
+              key: 'payments',
+              label: t('nav.mobilePayments'),
+              icon: MobileNavIcons.payments,
+              active: currentPath === '/payments',
+              onClick: () => go('/payments'),
+            },
+          };
+
+          const activeMainKeys = new Set([
+            ...config.left.map((s) => (s.active ? s.key : '')),
+            config.right.active ? config.right.key : '',
+          ]);
+          const hasActiveSlot = activeMainKeys.has(config.left[0].key) || activeMainKeys.has(config.left[1].key) || activeMainKeys.has(config.right.key);
+
+          return (
+            <MobileBottomNav
+              leftSlots={config.left}
+              centerAction={config.center}
+              rightSlot={config.right}
+              menuLabel={t('nav.mobileMenu')}
+              menuActive={isMobileSidebarOpen || !hasActiveSlot}
+              onOpenMenu={() => setIsMobileSidebarOpen((v) => !v)}
+            />
+          );
+        })()}
       </div>
     </div>
   );

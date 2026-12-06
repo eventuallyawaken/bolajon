@@ -36,5 +36,19 @@ export const requireTenant = async (req: Request, _res: Response, next: NextFunc
   }
 
   req.tenantId = tenant.id;
+
+  const headerBranch = req.headers['x-branch-id'] as string | undefined;
+  const userRole = String(req.user.role || '').toLowerCase().trim();
+  const canSwitchBranch = ['director', 'direktor', 'accountant', 'hisobchi'].includes(userRole);
+  if (canSwitchBranch && headerBranch && headerBranch.trim()) {
+    const validBranch = await prisma.branch.findFirst({
+      where: { id: headerBranch.trim(), tenantId: tenant.id, deletedAt: null },
+      select: { id: true },
+    });
+    if (validBranch) {
+      req.branchId = validBranch.id;
+    }
+  }
+
   next();
 };

@@ -5,15 +5,25 @@ import type { DashboardData } from './types';
 export const dashboardApi = {
   async getDashboardData(): Promise<DashboardData> {
     const state = useAuthStore.getState();
-    const fallbackBranch = state.user?.branchName || state.tenant?.name || 'Asosiy filial';
+    const orgName = state.tenant?.name || state.user?.tenantName || 'Bolajon ERP';
     const fallbackUser = state.user?.fullName || 'Foydalanuvchi';
 
     try {
       const res = await http.get('/dashboard/stats');
       const d = res.data.data;
-      if (d && d.kpis && d.branchName) return d;
+      const hasBranches = Boolean(d?.hasBranches);
+      if (d && d.kpis) {
+        return {
+          ...d,
+          hasBranches,
+          organizationName: d.organizationName || orgName,
+          branchName: hasBranches ? d.branchName || '' : '',
+        };
+      }
       return {
-        branchName: d?.branchName || fallbackBranch,
+        hasBranches,
+        organizationName: d?.organizationName || orgName,
+        branchName: hasBranches ? d?.branchName || '' : '',
         greetingUser: d?.greetingUser || fallbackUser,
         todayDate: new Date().toLocaleDateString('uz-UZ'),
         kpis: [
@@ -27,7 +37,9 @@ export const dashboardApi = {
       };
     } catch {
       return {
-        branchName: fallbackBranch,
+        hasBranches: false,
+        organizationName: orgName,
+        branchName: '',
         greetingUser: fallbackUser,
         todayDate: new Date().toLocaleDateString('uz-UZ'),
         kpis: [

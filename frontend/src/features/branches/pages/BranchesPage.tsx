@@ -58,7 +58,7 @@ export const BranchesPage: React.FC = () => {
       </div>
 
       {/* Branches List */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20 }}>
         {branches.map((b) => {
           const fillPercent = Math.round((b.childrenCount / b.capacity) * 100);
           return (

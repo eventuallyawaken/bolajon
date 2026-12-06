@@ -170,7 +170,7 @@ export const MedicalPage: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 16 }}>
         <div className="card" style={{ padding: 18 }}>
           <span className="text-muted" style={{ fontSize: 12, fontWeight: 600 }}>{t('medical.kpiChecked')}</span>
           <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 4 }}>
@@ -212,7 +212,7 @@ export const MedicalPage: React.FC = () => {
               Bugungi tibbiy e’tibor talab bolalar ({overview.flaggedAttendances.length})
             </h3>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
             {overview.flaggedAttendances.map((item) => (
               <div
                 key={item.id}
@@ -410,7 +410,7 @@ export const MedicalPage: React.FC = () => {
               Hozircha kunlik taomnoma kiritilmagan.
             </div>
           ) : (
-            <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
+            <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: 14 }}>
               {menuAllergies.map((meal) => (
                 <div
                   key={meal.id}

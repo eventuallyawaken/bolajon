@@ -4,8 +4,8 @@ import { branchesService } from './branches.service.js';
 export const branchesController = {
   async getBranches(req: Request, res: Response) {
     const tenantId = req.tenantId!;
-    const data = await branchesService.getBranches(tenantId);
-    return res.status(200).json({ success: true, data });
+    const { branches, hasBranches } = await branchesService.getBranchesWithMeta(tenantId);
+    return res.status(200).json({ success: true, data: branches, hasBranches });
   },
 
   async createBranch(req: Request, res: Response) {

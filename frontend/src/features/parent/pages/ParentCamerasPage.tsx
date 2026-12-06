@@ -180,7 +180,7 @@ export const ParentCamerasPage: React.FC = () => {
           style={{
             display: 'grid',
             gridTemplateColumns:
-              gridCols === 1 ? '1fr' : 'repeat(auto-fit, minmax(360px, 1fr))',
+              gridCols === 1 ? '1fr' : 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
             gap: 18,
           }}
         >

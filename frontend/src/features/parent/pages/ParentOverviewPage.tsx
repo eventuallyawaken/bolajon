@@ -212,7 +212,7 @@ export const ParentOverviewPage: React.FC = () => {
                   <span>{t('parent.notMarked')}</span>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 16 }}>
                   <div className="profile-info-item">
                     <span className="profile-info-label">{t('parent.temperature')}</span>
                     <span className="profile-info-val tabular-nums" style={{ fontSize: 18, fontWeight: 700 }}>

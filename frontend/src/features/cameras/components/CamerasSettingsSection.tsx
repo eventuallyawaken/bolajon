@@ -222,7 +222,7 @@ export const CamerasSettingsSection: React.FC<CamerasSettingsSectionProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: 12,
           }}
         >
@@ -329,7 +329,7 @@ export const CamerasSettingsSection: React.FC<CamerasSettingsSectionProps> = ({
               {editingId ? 'Kamerani tahrirlash' : 'Yangi kamera ulash'}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>
                   Kamera nomi *
@@ -550,7 +550,7 @@ export const CamerasSettingsSection: React.FC<CamerasSettingsSectionProps> = ({
             style={{
               display: 'grid',
               gridTemplateColumns:
-                gridCols === 1 ? '1fr' : 'repeat(auto-fit, minmax(360px, 1fr))',
+                gridCols === 1 ? '1fr' : 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
               gap: 16,
             }}
           >

@@ -64,11 +64,15 @@ export const StaffDashboardScreen: React.FC = () => {
       >
         <ScreenHeader
           title="Boshqaruv Paneli"
-          subtitle={`${user?.fullName || ''} • ${data?.branchName || 'Filial'}`}
+          subtitle={`${user?.fullName || ''} • ${
+            data?.hasBranches && data.branchName
+              ? data.branchName
+              : data?.organizationName || user?.tenantName || 'Bolajon ERP'
+          }`}
           rightAction={<NotificationBellButton />}
         />
 
-        {role === 'director' && branches.length > 1 && (
+        {role === 'director' && data?.hasBranches && branches.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
             {branches.map((b) => {
               const active = (activeBranchId || branches[0]?.id) === b.id;

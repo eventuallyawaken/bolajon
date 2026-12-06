@@ -31,7 +31,7 @@ export const BranchesSettingsSection: React.FC<BranchesSettingsSectionProps> = (
         </Button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
         {branches.map((b) => {
           const fillPercent = Math.min(100, Math.round((b.childrenCount / b.capacity) * 100));
           return (

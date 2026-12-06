@@ -1,22 +1,26 @@
 import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
+import { resolveHasBranches } from './branchPolicy.js';
 
 export const branchesService = {
-  async getBranches(tenantId: string) {
-    const branches = await prisma.branch.findMany({
-      where: { tenantId, deletedAt: null },
-      include: {
-        _count: {
-          select: {
-            children: { where: { deletedAt: null } },
-            groups: { where: { deletedAt: null } },
+  async getBranchesWithMeta(tenantId: string) {
+    const [tenant, branches] = await Promise.all([
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { features: true } }),
+      prisma.branch.findMany({
+        where: { tenantId, deletedAt: null },
+        include: {
+          _count: {
+            select: {
+              children: { where: { deletedAt: null } },
+              groups: { where: { deletedAt: null } },
+            },
           },
         },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
 
-    return branches.map((b) => ({
+    const items = branches.map((b) => ({
       id: b.id,
       name: b.name,
       address: b.address,
@@ -27,6 +31,16 @@ export const branchesService = {
       groupsCount: b.groupsCount || b._count.groups,
       status: b.status as 'active' | 'maintenance',
     }));
+
+    return {
+      branches: items,
+      hasBranches: resolveHasBranches(tenant?.features, items),
+    };
+  },
+
+  async getBranches(tenantId: string) {
+    const res = await this.getBranchesWithMeta(tenantId);
+    return res.branches;
   },
 
   async createBranch(tenantId: string, input: {
@@ -49,6 +63,16 @@ export const branchesService = {
         groupsCount: input.groupsCount || 1,
         status: input.status || 'active',
       },
+    });
+
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { features: true },
+    });
+    const prevFeatures = (tenant?.features as Record<string, any>) || {};
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { features: { ...prevFeatures, hasCustomBranches: true } },
     });
 
     return {
@@ -122,6 +146,26 @@ export const branchesService = {
       where: { id },
       data: { deletedAt: new Date(), status: 'maintenance' },
     });
+
+    const [tenant, remaining] = await Promise.all([
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { features: true } }),
+      prisma.branch.findMany({
+        where: { tenantId, deletedAt: null },
+        select: { id: true, name: true },
+      }),
+    ]);
+
+    if (
+      remaining.length === 0 ||
+      (remaining.length === 1 &&
+        (remaining[0].id === 'branch-chilonzor' || remaining[0].name === 'Asosiy filial'))
+    ) {
+      const prevFeatures = (tenant?.features as Record<string, any>) || {};
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { features: { ...prevFeatures, hasCustomBranches: false } },
+      });
+    }
 
     return { id, success: true };
   },

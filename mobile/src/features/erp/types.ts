@@ -26,6 +26,8 @@ export interface RecentPaymentRow {
 }
 
 export interface DashboardData {
+  hasBranches?: boolean;
+  organizationName?: string;
   branchName: string;
   greetingUser: string;
   todayDate: string;

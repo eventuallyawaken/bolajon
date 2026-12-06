@@ -107,7 +107,7 @@ export const SettingsPage: React.FC = () => {
 
           {/* 3 Main Settings Cards */}
           <form onSubmit={handleSaveSettings}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20 }}>
               {/* Tashkilot rekvizitlari */}
               <div className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>

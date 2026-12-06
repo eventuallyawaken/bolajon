@@ -1,4 +1,5 @@
 import { prisma } from '../../config/db.js';
+import { resolveHasBranches } from '../branches/branchPolicy.js';
 
 const formatUzs = (val: number | bigint) =>
   `${Number(val).toLocaleString('ru-RU').replace(/,/g, ' ')} so‘m`;
@@ -145,19 +146,28 @@ export const dashboardService = {
   },
 
   async getDashboardStats(tenantId: string, userId?: string, branchId?: string) {
-    const [kpis, groupAttendance, recentPayments, tenant, branch, currentUser] = await Promise.all([
+    const [kpis, groupAttendance, recentPayments, tenant, branchesList, currentUser] = await Promise.all([
       this.getKpis(tenantId, branchId),
       this.getGroupAttendance(tenantId, branchId),
       this.getRecentPayments(tenantId, branchId),
-      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
-      branchId
-        ? prisma.branch.findFirst({ where: { id: branchId, tenantId, deletedAt: null }, select: { name: true } })
-        : prisma.branch.findFirst({ where: { tenantId, deletedAt: null }, select: { name: true }, orderBy: { createdAt: 'asc' } }),
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, features: true } }),
+      prisma.branch.findMany({
+        where: { tenantId, deletedAt: null },
+        select: { id: true, name: true },
+        orderBy: { createdAt: 'asc' },
+      }),
       userId ? prisma.user.findUnique({ where: { id: userId }, select: { fullName: true } }) : Promise.resolve(null),
     ]);
 
+    const hasBranches = resolveHasBranches(tenant?.features, branchesList);
+    const activeBranch = branchId
+      ? branchesList.find((b) => b.id === branchId) || branchesList[0]
+      : branchesList[0];
+
     return {
-      branchName: branch?.name || tenant?.name || 'Asosiy filial',
+      hasBranches,
+      organizationName: tenant?.name || 'Bolajon ERP',
+      branchName: hasBranches ? activeBranch?.name || '' : '',
       greetingUser: currentUser?.fullName || 'Rahbar',
       todayDate: new Date().toLocaleDateString('uz-UZ'),
       totalChildren: kpis.totalChildren,

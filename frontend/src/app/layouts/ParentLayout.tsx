@@ -8,6 +8,12 @@ import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 import { LanguageSelector } from '@/shared/ui/LanguageSelector';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
 import { useT } from '@/shared/i18n';
+import {
+  MobileBrandHeader,
+  MobileBottomNav,
+  MobileNavIcons,
+  SidebarMobileTools,
+} from '@/shared/ui/MobileNavChrome';
 import { useParentPortal } from '@/features/parent/context/ParentPortalContext';
 
 export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
@@ -149,6 +155,8 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
             </svg>
           </button>
         </div>
+
+        <SidebarMobileTools />
       </aside>
 
       <div className="main-wrapper">
@@ -165,12 +173,19 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
                 <line x1="3" y1="18" x2="21" y2="18" />
               </svg>
             </button>
+            <MobileBrandHeader
+              variant="parent"
+              subtitle={location.pathname === '/parent' ? t('topbar.parentBrandSub') : getPageTitle()}
+              onClick={() => navigate('/parent')}
+            />
             <h1 className="page-title">{getPageTitle()}</h1>
           </div>
 
           <div className="topbar-right">
-            <LanguageSelector />
-            <ThemeToggle />
+            <div className="topbar-desktop-tools">
+              <LanguageSelector />
+              <ThemeToggle />
+            </div>
 
             <div style={{ position: 'relative' }}>
               <button
@@ -231,6 +246,56 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
         </header>
 
         <main className="page-content">{children || <Outlet />}</main>
+
+        <MobileBottomNav
+          leftSlots={[
+            {
+              key: 'home',
+              label: t('nav.mobileHome'),
+              icon: MobileNavIcons.home,
+              active: location.pathname === '/parent',
+              onClick: () => {
+                setIsMobileSidebarOpen(false);
+                navigate('/parent');
+              },
+            },
+            {
+              key: 'attendance',
+              label: t('nav.mobileAttendance'),
+              icon: MobileNavIcons.attendance,
+              active: location.pathname.startsWith('/parent/attendance'),
+              onClick: () => {
+                setIsMobileSidebarOpen(false);
+                navigate('/parent/attendance');
+              },
+            },
+          ]}
+          centerAction={{
+            label: t('nav.mobileCameras'),
+            icon: MobileNavIcons.camera,
+            onClick: () => {
+              setIsMobileSidebarOpen(false);
+              navigate('/parent/cameras');
+            },
+          }}
+          rightSlot={{
+            key: 'payments',
+            label: t('nav.mobilePayments'),
+            icon: MobileNavIcons.payments,
+            active: location.pathname.startsWith('/parent/payments'),
+            onClick: () => {
+              setIsMobileSidebarOpen(false);
+              navigate('/parent/payments');
+            },
+          }}
+          menuLabel={t('nav.mobileMenu')}
+          menuActive={
+            isMobileSidebarOpen ||
+            location.pathname.startsWith('/parent/menu') ||
+            location.pathname.startsWith('/parent/profile')
+          }
+          onOpenMenu={() => setIsMobileSidebarOpen((v) => !v)}
+        />
       </div>
     </div>
   );

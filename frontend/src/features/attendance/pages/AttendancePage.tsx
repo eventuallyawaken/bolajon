@@ -198,7 +198,7 @@ export const AttendancePage: React.FC = () => {
         <div className="attendance-filters">
           <select
             className="branch-select"
-            style={{ width: 'auto', minWidth: 220 }}
+            style={{ width: 'auto', minWidth: 'min(100%, 220px)' }}
             value={selectedGroupId}
             onChange={(e) => setSelectedGroupId(e.target.value)}
           >
@@ -287,7 +287,7 @@ export const AttendancePage: React.FC = () => {
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
             {pickups.map((p) => {
               const isDone = p.status === 'picked_up';
               return (

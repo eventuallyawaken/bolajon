@@ -10,6 +10,12 @@ import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 import { LanguageSelector } from '@/shared/ui/LanguageSelector';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
 import { useT } from '@/shared/i18n';
+import {
+  MobileBrandHeader,
+  MobileBottomNav,
+  MobileNavIcons,
+  SidebarMobileTools,
+} from '@/shared/ui/MobileNavChrome';
 
 interface SuperadminLayoutProps {
   children?: React.ReactNode;
@@ -262,6 +268,8 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
           </div>
         </nav>
 
+        <SidebarMobileTools />
+
         <div className="sidebar-footer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <UserAvatar
@@ -322,26 +330,33 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
                 <line x1="3" y1="18" x2="21" y2="18"></line>
               </svg>
             </button>
+            <MobileBrandHeader
+              variant="superadmin"
+              title="Bolajon SaaS"
+              subtitle={activeTab === 'overview' ? t('sa.brandSub') : getPageTitle()}
+              onClick={() => handleTabChange('overview')}
+            />
             <h1 className="page-title">{getPageTitle()}</h1>
           </div>
 
           <div className="topbar-right">
-            <div className="search-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-              <input
-                type="search"
-                placeholder={t('sa.searchPlaceholder')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
+            <div className="topbar-desktop-only">
+              <div className="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input
+                  type="search"
+                  placeholder={t('sa.searchPlaceholder')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
 
-            {/* Language & Theme Controls */}
-            <LanguageSelector />
-            <ThemeToggle />
+              <LanguageSelector />
+              <ThemeToggle />
+            </div>
 
             <div style={{ position: 'relative' }}>
               <button
@@ -380,31 +395,33 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
               <NotificationDropdown />
             </div>
 
-            {activeTab === 'plans' ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={openCreatePlanModal}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                {t('sa.addPlan')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={openCreateModal}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                {t('sa.addTenant')}
-              </button>
-            )}
+            <div className="topbar-desktop-only">
+              {activeTab === 'plans' ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={openCreatePlanModal}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  {t('sa.addPlan')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={openCreateModal}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  {t('sa.addTenant')}
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
@@ -435,6 +452,44 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
         </header>
 
         <main className="page-content">{children}</main>
+
+        <MobileBottomNav
+          leftSlots={[
+            {
+              key: 'overview',
+              label: t('nav.mobileHome'),
+              icon: MobileNavIcons.home,
+              active: activeTab === 'overview',
+              onClick: () => handleTabChange('overview'),
+            },
+            {
+              key: 'tenants',
+              label: 'Tenants',
+              icon: MobileNavIcons.tenants,
+              active: activeTab === 'tenants',
+              onClick: () => handleTabChange('tenants'),
+            },
+          ]}
+          centerAction={{
+            label: activeTab === 'plans' ? t('sa.addPlan') : t('sa.addTenant'),
+            onClick: activeTab === 'plans' ? openCreatePlanModal : openCreateModal,
+          }}
+          rightSlot={{
+            key: 'invoices',
+            label: 'Billing',
+            icon: MobileNavIcons.payments,
+            active: activeTab === 'invoices',
+            onClick: () => handleTabChange('invoices'),
+          }}
+          menuLabel={t('nav.mobileMenu')}
+          menuActive={
+            isMobileSidebarOpen ||
+            activeTab === 'plans' ||
+            activeTab === 'logs' ||
+            activeTab === 'profile'
+          }
+          onOpenMenu={() => setIsMobileSidebarOpen((v) => !v)}
+        />
       </div>
     </div>
   );
