@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bolajon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bolajon_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_strong_postgres_password}
+      POSTGRES_DB: ${POSTGRES_DB:-bolajon_erp}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # Keep PostgreSQL unreachable from public internet (internal Docker network only).
+    # Uncomment below for temporary local host debugging only:
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-bolajon_user} -d $${POSTGRES_DB:-bolajon_erp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - bolajon_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bolajon-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-5000}:${PORT:-5000}"
+    cpus: '1.5'
+    mem_limit: '1536m'
+    networks:
+      - bolajon_internal
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: bolajon-mediamtx
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "8554:8554"
+      - "1935:1935"
+      - "8888:8888"
+      - "8889:8889"
+      - "8189:8189/udp"
+      # Port 9997 (MediaMTX HTTP API) is intentionally NOT published;
+      # backend reaches it internally at http://mediamtx:9997
+    cpus: '2.0'
+    mem_limit: '2g'
+    networks:
+      - bolajon_internal
+
+volumes:
+  postgres_data:
+
+networks:
+  bolajon_internal:
+    driver: bridge

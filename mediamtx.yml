@@ -1,0 +1,84 @@
+###############################################################################
+# Bolajon ERP — MediaMTX Streaming Configuration
+# Lightweight pass-through remuxing (NO transcoding)
+###############################################################################
+
+logLevel: info
+logDestinations: [stdout]
+
+# -----------------------------------------------------------------------------
+# HTTP Control API — Internal Docker Network Only (do NOT expose publicly)
+# -----------------------------------------------------------------------------
+api: yes
+apiAddress: :9997
+
+# Disable unused diagnostics & extra protocols
+metrics: no
+pprof: no
+playback: no
+srt: no
+
+# -----------------------------------------------------------------------------
+# RTSP Server (IP camera pulls / RTSP push ingest)
+# -----------------------------------------------------------------------------
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [udp, multicast, tcp]
+rtspEncryption: "no"
+
+# -----------------------------------------------------------------------------
+# RTMP Server (SIM-card / NAT camera direct push ingest)
+# -----------------------------------------------------------------------------
+rtmp: yes
+rtmpAddress: :1935
+rtmpEncryption: "no"
+
+# -----------------------------------------------------------------------------
+# LL-HLS Server (Low-Latency HLS playback for web & mobile)
+# -----------------------------------------------------------------------------
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsAlwaysRemux: no
+hlsAllowOrigin: '*'
+
+# -----------------------------------------------------------------------------
+# WebRTC Server (Sub-second playback via WHEP & UDP ICE)
+# -----------------------------------------------------------------------------
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: '*'
+webrtcLocalUDPAddress: :8189
+webrtcIPsFromInterfaces: yes
+# For a cloud VPS behind NAT, uncomment and set your public IP:
+# webrtcAdditionalHosts: [YOUR_VPS_PUBLIC_IP]
+
+# -----------------------------------------------------------------------------
+# Path Defaults (Ready for on-demand pull streams configured via API or YAML)
+# -----------------------------------------------------------------------------
+pathDefaults:
+  sourceOnDemand: no
+  sourceOnDemandStartTimeout: 10s
+  sourceOnDemandCloseAfter: 10s
+  overridePublisher: yes
+  record: no
+
+# -----------------------------------------------------------------------------
+# Stream Paths
+# -----------------------------------------------------------------------------
+paths:
+  # Optional pull-stream template (sourceOnDemand pulls only when viewers watch):
+  # cam_pull_example:
+  #   source: rtsp://username:password@camera-host:554/stream1
+  #   sourceOnDemand: yes
+  #   sourceOnDemandStartTimeout: 10s
+  #   sourceOnDemandCloseAfter: 10s
+
+  # Catch-all for cameras pushing streams directly without static IP
+  # (e.g. SIM-card cameras pushing to rtmp://SERVER:1935/<stream_key>)
+  all_others:
+    source: publisher
+    overridePublisher: yes
