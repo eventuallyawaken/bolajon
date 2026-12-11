@@ -430,9 +430,8 @@ async function main() {
           branchId: null,
           groupId: null,
           name: '2-kamera • Kirish va maydoncha kuzatuvi',
-          location: 'Umumiy hudud • Jonli oqim (Gavayi)',
-          streamUrl:
-            'https://cdn3.wowza.com/5/SXBEWXZIK3ZOTG5U/W1CCHNL_A/TL-0002_Ala_Moana_and_Atkinson.stream/playlist.m3u8',
+          location: 'Umumiy hudud • Jonli HD 720p oqim',
+          streamUrl: 'https://kamera.vegvesen.no/public/0229018_1/manifest.m3u8',
           streamType: 'hls',
           isActive: true,
           sortOrder: 2,
