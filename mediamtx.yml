@@ -12,6 +12,24 @@ logDestinations: [stdout]
 api: yes
 apiAddress: :9997
 
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+        path:
+      - action: read
+        path:
+      - action: playback
+        path:
+  - user: any
+    pass:
+    ips: ["127.0.0.1", "::1", "172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
+    permissions:
+      - action: api
+
 # Disable unused diagnostics & extra protocols
 metrics: no
 pprof: no
@@ -43,14 +61,14 @@ hlsSegmentCount: 7
 hlsSegmentDuration: 1s
 hlsPartDuration: 200ms
 hlsAlwaysRemux: no
-hlsAllowOrigin: '*'
+hlsAllowOrigins: ["*"]
 
 # -----------------------------------------------------------------------------
 # WebRTC Server (Sub-second playback via WHEP & UDP ICE)
 # -----------------------------------------------------------------------------
 webrtc: yes
 webrtcAddress: :8889
-webrtcAllowOrigin: '*'
+webrtcAllowOrigins: ["*"]
 webrtcLocalUDPAddress: :8189
 webrtcIPsFromInterfaces: yes
 # For a cloud VPS behind NAT, uncomment and set your public IP:
