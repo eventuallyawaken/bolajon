@@ -431,7 +431,7 @@ async function main() {
           groupId: null,
           name: '2-kamera • Kirish va maydoncha kuzatuvi',
           location: 'Umumiy hudud • Jonli HD 720p oqim',
-          streamUrl: 'https://kamera.vegvesen.no/public/0229018_1/manifest.m3u8',
+          streamUrl: 'https://cctvjss.jogjakota.go.id/dprd-kota/depan-dprd-v-selatan.stream/playlist.m3u8',
           streamType: 'hls',
           isActive: true,
           sortOrder: 2,
