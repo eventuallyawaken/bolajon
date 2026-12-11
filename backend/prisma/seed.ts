@@ -405,6 +405,42 @@ async function main() {
     });
   }
 
+  // 9. Default Live Demo Cameras (visible to director & all groups/parents)
+  const existingCameras = await prisma.camera.count({
+    where: { tenantId: demoTenant.id, deletedAt: null },
+  });
+  if (existingCameras === 0) {
+    await prisma.camera.createMany({
+      data: [
+        {
+          id: 'cam-demo-1',
+          tenantId: demoTenant.id,
+          branchId: null,
+          groupId: null,
+          name: '1-kamera • Hovli va ko‘cha kuzatuvi',
+          location: 'Umumiy hudud • Jonli HD oqim (Norvegiya)',
+          streamUrl: 'https://kamera.vegvesen.no/public/1029002_1/manifest.m3u8',
+          streamType: 'hls',
+          isActive: true,
+          sortOrder: 1,
+        },
+        {
+          id: 'cam-demo-2',
+          tenantId: demoTenant.id,
+          branchId: null,
+          groupId: null,
+          name: '2-kamera • Kirish va maydoncha kuzatuvi',
+          location: 'Umumiy hudud • Jonli oqim (Gavayi)',
+          streamUrl:
+            'https://cdn3.wowza.com/5/SXBEWXZIK3ZOTG5U/W1CCHNL_A/TL-0002_Ala_Moana_and_Atkinson.stream/playlist.m3u8',
+          streamType: 'hls',
+          isActive: true,
+          sortOrder: 2,
+        },
+      ],
+    });
+  }
+
   console.log('Seed completed successfully!');
 }
 
