@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Modal, TouchableOpacity, Alert, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Shield, Plus, LogIn, LogOut, Trash2, X } from 'lucide-react-native';
@@ -8,7 +7,7 @@ import { radius, spacing, typography } from '../../shared/theme/tokens';
 import { useThemeColors } from '../../shared/theme/useThemeStore';
 import { useAuthStore, getDefaultRouteForRole } from '../../shared/store/useAuthStore';
 import { http, extractApiError } from '../../shared/api/http';
-import { ScreenHeader } from '../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../shared/ui/MobileBrandHeader';
 import { Badge } from '../../shared/ui/Badge';
 import { Button } from '../../shared/ui/Button';
 import { Input } from '../../shared/ui/Input';
@@ -70,12 +69,12 @@ export const SuperadminScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader variant="superadmin" subtitle="SUPERADMIN SAAS" homeRoute="/(superadmin)/tenants" profileRoute="/(superadmin)/tenants" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={tenantsQ.isRefetching} onRefresh={() => { void tenantsQ.refetch(); }} colors={[c.primary]} />}
       >
-        <ScreenHeader title="Superadmin SaaS" subtitle={`Bog‘chalar: ${(tenantsQ.data || []).length} ta`} />
 
         <View style={[styles.kpiBox, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
           <Shield size={18} color={c.primary} />
@@ -137,7 +136,7 @@ export const SuperadminScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 

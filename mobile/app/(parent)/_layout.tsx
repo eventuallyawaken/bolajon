@@ -1,54 +1,42 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
-import { Home, CalendarCheck2, Utensils, CreditCard, User } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { typography } from '../../src/shared/theme/tokens';
+import { Tabs, useRouter } from 'expo-router';
 import { useThemeColors } from '../../src/shared/theme/useThemeStore';
+import { useAuthStore } from '../../src/shared/store/useAuthStore';
+import { MobileBottomBar } from '../../src/shared/ui/MobileBottomBar';
+import { buildParentBottomNav } from '../../src/shared/navigation/roleNavConfig';
 
 export default function ParentTabLayout() {
+  const router = useRouter();
   const c = useThemeColors();
-  const insets = useSafeAreaInsets();
+  const logout = useAuthStore((s) => s.logout);
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: c.primary,
-        tabBarInactiveTintColor: c.textMuted,
-        tabBarStyle: {
-          backgroundColor: c.surface,
-          borderTopWidth: 1,
-          borderTopColor: c.borderLight,
-          height: 58 + insets.bottom,
-          paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: typography.xs,
-          fontWeight: '600',
-        },
+      screenOptions={{ headerShown: false }}
+      tabBar={({ state }) => {
+        const activeRoute = state.routes[state.index]?.name || 'home';
+        const nav = buildParentBottomNav(activeRoute, (path) => router.push(path as any), c);
+        return (
+          <MobileBottomBar
+            leftSlots={nav.leftSlots}
+            centerAction={nav.centerAction}
+            rightSlot={nav.rightSlot}
+            menuItems={nav.menuItems}
+            menuActive={nav.menuActive}
+            onLogout={async () => {
+              await logout();
+              router.replace('/(auth)/login' as any);
+            }}
+          />
+        );
       }}
     >
-      <Tabs.Screen
-        name="home"
-        options={{ title: 'Asosiy', tabBarIcon: ({ color, size }) => <Home size={size} color={color} /> }}
-      />
-      <Tabs.Screen
-        name="attendance"
-        options={{ title: 'Davomat', tabBarIcon: ({ color, size }) => <CalendarCheck2 size={size} color={color} /> }}
-      />
-      <Tabs.Screen
-        name="menu"
-        options={{ title: 'Menyu', tabBarIcon: ({ color, size }) => <Utensils size={size} color={color} /> }}
-      />
-      <Tabs.Screen
-        name="payments"
-        options={{ title: 'To‘lovlar', tabBarIcon: ({ color, size }) => <CreditCard size={size} color={color} /> }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{ title: 'Profil', tabBarIcon: ({ color, size }) => <User size={size} color={color} /> }}
-      />
+      <Tabs.Screen name="home" />
+      <Tabs.Screen name="attendance" />
+      <Tabs.Screen name="cameras" />
+      <Tabs.Screen name="menu" />
+      <Tabs.Screen name="payments" />
+      <Tabs.Screen name="profile" />
     </Tabs>
   );
 }

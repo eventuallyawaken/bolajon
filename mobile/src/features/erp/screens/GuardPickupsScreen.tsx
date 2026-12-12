@@ -1,12 +1,10 @@
 import React from 'react';
-import { ScrollView, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { spacing } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
 import { useErpPickups, useConfirmPickupMutation } from '../hooks/useErpQueries';
 import { PickupsListCard } from '../components/PickupsListCard';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 
 export const GuardPickupsScreen: React.FC = () => {
@@ -17,23 +15,20 @@ export const GuardPickupsScreen: React.FC = () => {
 
   if (pickupsQ.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="DARVOZA NAZORATI" />
         <LoadingSpinner message="Ruxsatnomalar yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="DARVOZA NAZORATI" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={pickupsQ.isRefetching} onRefresh={() => { void pickupsQ.refetch(); }} colors={[c.primary]} />}
       >
-        <ScreenHeader
-          title="Darvoza: Olib ketish"
-          subtitle={`Bugun (${date}) faol ishonchli shaxslar`}
-          rightAction={<NotificationBellButton />}
-        />
 
         <PickupsListCard
           items={pickupsQ.data || []}
@@ -43,7 +38,7 @@ export const GuardPickupsScreen: React.FC = () => {
           }}
         />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

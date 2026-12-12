@@ -6,8 +6,13 @@ import { useAuthStore } from '../store/useAuthStore';
 import { notificationsApi, type MobileNotificationItem } from '../api/sharedServices';
 import { NotificationsModal } from './NotificationsModal';
 
-export const NotificationBellButton: React.FC = () => {
+interface NotificationBellButtonProps {
+  variant?: 'default' | 'hero';
+}
+
+export const NotificationBellButton: React.FC<NotificationBellButtonProps> = ({ variant = 'default' }) => {
   const c = useThemeColors();
+  const isHero = variant === 'hero';
   const role = useAuthStore((s) => s.role);
   const [items, setItems] = useState<MobileNotificationItem[]>([]);
   const [open, setOpen] = useState(false);
@@ -42,10 +47,15 @@ export const NotificationBellButton: React.FC = () => {
           void load();
           setOpen(true);
         }}
-        style={[styles.btn, { backgroundColor: c.subtle, borderColor: c.borderLight }]}
+        style={[
+          styles.btn,
+          isHero
+            ? { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)' }
+            : { backgroundColor: c.subtle, borderColor: c.borderLight },
+        ]}
         activeOpacity={0.75}
       >
-        <Bell size={18} color={c.textPrimary} />
+        <Bell size={18} color={isHero ? '#FFFFFF' : c.textPrimary} />
         {unreadCount > 0 && (
           <View style={[styles.badge, { backgroundColor: c.danger }]}>
             <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>

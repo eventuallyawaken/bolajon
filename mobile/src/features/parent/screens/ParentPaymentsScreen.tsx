@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Alert, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Wallet, CreditCard, Copy, Receipt, Upload, Info } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
@@ -18,8 +17,7 @@ import type { ParentPaymentItem } from '../types';
 import { ChildSelectorPill } from '../components/ChildSelectorPill';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { SubmitReceiptModal } from '../components/SubmitReceiptModal';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Badge } from '../../../shared/ui/Badge';
 import { Button } from '../../../shared/ui/Button';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
@@ -41,16 +39,18 @@ export const ParentPaymentsScreen: React.FC = () => {
 
   if (paymentsQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader variant="parent" subtitle="TO‘LOVLAR VA HISOB" />
         <LoadingSpinner message="To‘lov ma’lumotlari yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
   if (paymentsQuery.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader variant="parent" subtitle="TO‘LOVLAR VA HISOB" />
         <ErrorState message={extractApiError(paymentsQuery.error)} onRetry={() => paymentsQuery.refetch()} />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -65,7 +65,8 @@ export const ParentPaymentsScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader variant="parent" subtitle="TO‘LOVLAR VA HISOB" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -80,11 +81,6 @@ export const ParentPaymentsScreen: React.FC = () => {
         }
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title="To‘lovlar va hisob"
-          subtitle={selectedChild?.fullName || 'Oylik to‘lovlar'}
-          rightAction={<NotificationBellButton />}
-        />
 
         <ChildSelectorPill childrenList={childrenList} selectedChildId={selectedChild?.id || ''} onSelectChild={setActiveChildId} />
 
@@ -199,7 +195,7 @@ export const ParentPaymentsScreen: React.FC = () => {
         onSubmit={async (input) => { await submitMut.mutateAsync(input); }}
         onClose={() => setSubmitModalOpen(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

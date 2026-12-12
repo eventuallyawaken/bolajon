@@ -38,6 +38,7 @@ export interface DashboardData {
     monthlyRevenue: number;
     monthlyExpenses: number;
     pendingReceiptsCount: number;
+    pendingReceiptsAmount?: number;
     totalDebt: number;
     netBalance: number;
   };
@@ -246,6 +247,8 @@ export interface KindergartenSettingsData {
   debtReminderDayOfMonth: number;
   directorDailySummaryEnabled: boolean;
   parentDailyReportEnabled: boolean;
+  camerasEnabled?: boolean;
+  hideCamerasOnWeekends?: boolean;
 }
 
 export interface MedicalOverviewResponse {

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Linking, Alert, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Phone, Syringe, Settings, LogOut, Server } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
@@ -12,9 +11,8 @@ import { FoodPreferencesModal } from '../components/FoodPreferencesModal';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { TelegramConnectCard } from '../../../shared/ui/TelegramConnectCard';
 import { ProfileSettingsModal } from '../../../shared/ui/ProfileSettingsModal';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
 import { ServerConfigModal } from '../../auth/components/ServerConfigModal';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Button } from '../../../shared/ui/Button';
 
 export const ParentProfileScreen: React.FC = () => {
@@ -50,13 +48,9 @@ export const ParentProfileScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader variant="parent" subtitle="OTA-ONA PROFILI" />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenHeader
-          title="Ota-ona profili"
-          subtitle={user?.tenantName || 'Bolajon ERP'}
-          rightAction={<NotificationBellButton />}
-        />
 
         <View style={[styles.userCard, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
           <Avatar name={user?.fullName || 'O'} avatarUrl={user?.avatarUrl} size={62} />
@@ -161,7 +155,7 @@ export const ParentProfileScreen: React.FC = () => {
           onClose={() => setPrefsModal(false)}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 

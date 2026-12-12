@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { View, ScrollView, RefreshControl, StyleSheet, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Users } from 'lucide-react-native';
 import { spacing } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -17,7 +16,7 @@ import { GroupSelectorBar } from '../components/GroupSelectorBar';
 import { AttendanceCounterBar } from '../components/AttendanceCounterBar';
 import { AttendanceRow } from '../components/AttendanceRow';
 import { StudentDetailModal } from '../components/StudentDetailModal';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Button } from '../../../shared/ui/Button';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -128,20 +127,22 @@ export const TeacherAttendanceScreen: React.FC = () => {
 
   if (groupsQuery.isLoading || attendanceQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="TARBIYACHI DAVOMAT" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
         <LoadingSpinner message="Davomat ro‘yxati yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (groupsQuery.isError || attendanceQuery.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="TARBIYACHI DAVOMAT" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
         <ErrorState
           message={extractApiError(groupsQuery.error || attendanceQuery.error)}
           onRetry={onRefresh}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -150,7 +151,8 @@ export const TeacherAttendanceScreen: React.FC = () => {
   const absentCount = students.filter((s) => s.status === 'ABSENT').length;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="TARBIYACHI DAVOMAT" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -162,10 +164,6 @@ export const TeacherAttendanceScreen: React.FC = () => {
         }
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title={activeGroup?.name || 'Davomat'}
-          subtitle={`Bugungi davomat va tibbiy filtr (${currentDate})`}
-        />
 
         <GroupSelectorBar
           groups={groups}
@@ -227,7 +225,7 @@ export const TeacherAttendanceScreen: React.FC = () => {
         student={selectedStudent}
         onClose={() => setModalVisible(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stethoscope, Plus, Thermometer, AlertCircle } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
 import { extractApiError } from '../../../shared/api/http';
 import { useErpMedical, useInvalidateErp } from '../hooks/useErpQueries';
 import { MedicalRecordModal } from '../components/MedicalModals';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Button } from '../../../shared/ui/Button';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -23,32 +21,30 @@ export const StaffMedicalScreen: React.FC = () => {
 
   if (medQ.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="TIBBIYOT MARKAZI" />
         <LoadingSpinner message="Tibbiyot markazi yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
   if (medQ.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="TIBBIYOT MARKAZI" />
         <ErrorState message={extractApiError(medQ.error)} onRetry={() => medQ.refetch()} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   const data = medQ.data;
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="TIBBIYOT MARKAZI" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={medQ.isRefetching} onRefresh={() => { void medQ.refetch(); }} colors={[c.primary]} />}
       >
-        <ScreenHeader
-          title="Tibbiyot Markazi"
-          subtitle={`Kuzatuvda: ${data?.kpis.flaggedCount || 0} • Allergiya: ${data?.kpis.allergyChildrenCount || 0}`}
-          rightAction={<NotificationBellButton />}
-        />
 
         <Button
           title="+ Tibbiy yozuv / Emlash / Kasallik"
@@ -125,7 +121,7 @@ export const StaffMedicalScreen: React.FC = () => {
         onSaved={invalidate}
         onClose={() => setModalOpen(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Alert, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { CreditCard, Plus, Send, Calculator, FileSpreadsheet, Trash2 } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -24,13 +24,13 @@ import {
   CreateExpenseModal,
   CreatePaymentModal,
 } from '../components/FinanceModals';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Badge } from '../../../shared/ui/Badge';
 import { Button } from '../../../shared/ui/Button';
 
 export const StaffFinanceScreen: React.FC = () => {
   const c = useThemeColors();
+  const { tab: paramTab } = useLocalSearchParams<{ tab?: string }>();
   const branchId = useAuthStore((s) => s.activeBranchId);
   const [tab, setTab] = useState<'payments' | 'cards' | 'expenses'>('payments');
   const [reviewing, setReviewing] = useState<ErpPaymentItem | null>(null);
@@ -38,6 +38,12 @@ export const StaffFinanceScreen: React.FC = () => {
   const [cardModal, setCardModal] = useState(false);
   const [expModal, setExpModal] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (paramTab && ['payments', 'cards', 'expenses'].includes(paramTab)) {
+      setTab(paramTab as any);
+    }
+  }, [paramTab]);
 
   const paymentsQ = useErpPayments();
   const kpisQ = useErpPaymentKpis();
@@ -61,16 +67,12 @@ export const StaffFinanceScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="MOLIYA VA KASSA" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={paymentsQ.isRefetching} onRefresh={invalidate} colors={[c.primary]} />}
       >
-        <ScreenHeader
-          title="Moliya va Kassa"
-          subtitle={kpisQ.data ? `Kutilayotgan cheklar: ${kpisQ.data.pendingCount} ta` : 'To‘lovlar, kartalar va xarajatlar'}
-          rightAction={<NotificationBellButton />}
-        />
 
         <View style={styles.tabRow}>
           {[
@@ -166,7 +168,7 @@ export const StaffFinanceScreen: React.FC = () => {
       <CreateCardModal visible={cardModal} onSaved={invalidate} onClose={() => setCardModal(false)} />
       <CreateExpenseModal visible={expModal} onSaved={invalidate} onClose={() => setExpModal(false)} />
       <CreatePaymentModal visible={payModal} childrenList={childrenQ.data || []} onSaved={invalidate} onClose={() => setPayModal(false)} />
-    </SafeAreaView>
+    </View>
   );
 };
 

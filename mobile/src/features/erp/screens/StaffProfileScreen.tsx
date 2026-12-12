@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Settings, Server, LogOut, School, ArrowLeftCircle } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
@@ -13,9 +12,8 @@ import {
 import { Avatar } from '../../../shared/ui/Avatar';
 import { TelegramConnectCard } from '../../../shared/ui/TelegramConnectCard';
 import { ProfileSettingsModal } from '../../../shared/ui/ProfileSettingsModal';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
 import { ServerConfigModal } from '../../auth/components/ServerConfigModal';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Button } from '../../../shared/ui/Button';
 
 export const StaffProfileScreen: React.FC = () => {
@@ -45,13 +43,9 @@ export const StaffProfileScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="XODIM KABINETI" />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenHeader
-          title="Xodim kabineti"
-          subtitle="Shaxsiy ma’lumotlar va sozlamalar"
-          rightAction={<NotificationBellButton />}
-        />
 
         <View style={[styles.userCard, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
           <Avatar name={user?.fullName || 'X'} avatarUrl={user?.avatarUrl} size={62} />
@@ -118,7 +112,7 @@ export const StaffProfileScreen: React.FC = () => {
 
       <ProfileSettingsModal visible={profileOpen} onClose={() => setProfileOpen(false)} />
       <ServerConfigModal visible={serverOpen} onClose={() => setServerOpen(false)} />
-    </SafeAreaView>
+    </View>
   );
 };
 

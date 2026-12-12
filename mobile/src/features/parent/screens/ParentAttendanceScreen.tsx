@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, CalendarCheck2 } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -8,8 +7,7 @@ import { useAuthStore } from '../../../shared/store/useAuthStore';
 import { extractApiError } from '../../../shared/api/http';
 import { useParentChildren, useChildAttendanceHistory } from '../hooks/useParentQueries';
 import { ChildSelectorPill } from '../components/ChildSelectorPill';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Badge } from '../../../shared/ui/Badge';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -34,32 +32,30 @@ export const ParentAttendanceScreen: React.FC = () => {
 
   if (historyQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader variant="parent" subtitle="DAVOMAT TARIXI" />
         <LoadingSpinner message="Davomat tarixi yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
   if (historyQuery.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader variant="parent" subtitle="DAVOMAT TARIXI" />
         <ErrorState message={extractApiError(historyQuery.error)} onRetry={() => historyQuery.refetch()} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader variant="parent" subtitle="DAVOMAT TARIXI" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl refreshing={historyQuery.isRefetching} onRefresh={() => { void historyQuery.refetch(); }} colors={[c.primary]} />
         }
       >
-        <ScreenHeader
-          title="Davomat Kalendari"
-          subtitle={selectedChild ? `${selectedChild.fullName} — ${month}` : month}
-          rightAction={<NotificationBellButton />}
-        />
 
         <ChildSelectorPill
           childrenList={childrenList}
@@ -121,7 +117,7 @@ export const ParentAttendanceScreen: React.FC = () => {
           })
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

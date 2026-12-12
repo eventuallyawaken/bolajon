@@ -6,7 +6,17 @@ const API_URL_KEY = 'bolajon_mobile_api_url';
 const USE_MOCK_KEY = 'bolajon_mobile_use_mock';
 
 export const DEFAULT_API_URL =
-  process.env.EXPO_PUBLIC_API_URL || 'http://192.168.43.153:5000/api';
+  process.env.EXPO_PUBLIC_API_URL || 'https://api.77.216.221.179.sslip.io/api';
+
+function isStaleLocalUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('192.168.') ||
+    lower.includes('localhost') ||
+    lower.includes('127.0.0.1') ||
+    lower.includes('10.0.')
+  );
+}
 
 const DEFAULT_USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === 'true';
 
@@ -39,8 +49,18 @@ export const useServerConfig = create<ServerConfigState>((set, get) => ({
         SecureStore.getItemAsync(API_URL_KEY),
         SecureStore.getItemAsync(USE_MOCK_KEY),
       ]);
+      const normalizedSaved = savedUrl ? normalizeApiUrl(savedUrl) : null;
+      const shouldResetLocal = normalizedSaved && isStaleLocalUrl(normalizedSaved);
+      const nextUrl = shouldResetLocal
+        ? normalizeApiUrl(DEFAULT_API_URL)
+        : normalizedSaved || normalizeApiUrl(DEFAULT_API_URL);
+
+      if (shouldResetLocal) {
+        await SecureStore.setItemAsync(API_URL_KEY, nextUrl);
+      }
+
       set({
-        apiUrl: savedUrl ? normalizeApiUrl(savedUrl) : normalizeApiUrl(DEFAULT_API_URL),
+        apiUrl: nextUrl,
         useMock: savedMock !== null ? savedMock === 'true' : DEFAULT_USE_MOCK,
         hydrated: true,
       });

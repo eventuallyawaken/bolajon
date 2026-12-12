@@ -246,12 +246,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const names: Record<UserRole, { fullName: string; phone: string }> = {
       parent: { fullName: 'Shavkat Rahimov', phone: '+998 90 777 88 99' },
       teacher: { fullName: 'Zilola Rahimova', phone: '+998 90 234 11 22' },
-      director: { fullName: 'Dilnoza Murodova', phone: '+998 90 123 45 67' },
-      accountant: { fullName: 'Malika Karimova', phone: '+998 90 345 67 89' },
-      nurse: { fullName: 'Gulnora Azizova', phone: '+998 90 456 78 90' },
+      director: { fullName: 'Dilnoza Murodova', phone: '+998 90 123 45 66' },
+      accountant: { fullName: 'Nodira Aliyeva', phone: '+998 93 456 33 44' },
+      nurse: { fullName: 'Feruza Karimova', phone: '+998 97 567 44 55' },
       chef: { fullName: 'Rustam Qodirov', phone: '+998 90 555 22 11' },
       guard: { fullName: 'Sherzod Alimov', phone: '+998 90 666 33 22' },
-      superadmin: { fullName: 'Platform Admin', phone: '+998 90 999 00 00' },
+      superadmin: { fullName: 'Bobur Alimov', phone: '+998 90 000 00 01' },
     };
     const meta = names[demoRole];
     const demoUser: AuthUser = {

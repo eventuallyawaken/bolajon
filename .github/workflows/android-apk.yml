@@ -56,13 +56,13 @@ jobs:
 
       - name: Generate Android native project
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'http://192.168.43.153:5000/api' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.77.216.221.179.sslip.io/api' }}
           EXPO_PUBLIC_USE_MOCK: 'false'
         run: npx expo prebuild --platform android --non-interactive
 
       - name: Build Android Release APK
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'http://192.168.43.153:5000/api' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.77.216.221.179.sslip.io/api' }}
           EXPO_PUBLIC_USE_MOCK: 'false'
         run: |
           cd android
@@ -87,8 +87,8 @@ jobs:
           name: Bolajon ERP Android v1.0.${{ github.run_number }}
           body: |
             **Bolajon ERP Mobil Ilova (Android APK)**
-            - Barcha rollar uchun to‘liq ERP: Direktor, Hisobchi, Tarbiyachi, Hamshira, Bosh oshpaz, Qo‘riqchi, Ota-ona va Superadmin
-            - Login/parol (username), Avatar, Telegram Bot (`@furqat_kindergartenbot`), Kim olib ketadi? (`PickupAuthorization`), Yoqtirmaydigan ovqatlar (`dislikedFoods`)
-            - Bank kartalari, To‘lov cheki yuklash/tasdiqlash va Kasal kunlar chegirilishi (`Pereraschyot`)
-            - Real Backend & PostgreSQL integratsiyasi (ilova ichidan Server URL / Demo rejimni sozlash imkoniyati)
+            - Saytning mobil ko‘rinishi bilan 1:1 dizayn va barcha rollar (Direktor, Hisobchi, Tarbiyachi, Hamshira, Ota-ona, Superadmin)
+            - Jonli Kameralar (`Kameralar`): Direktor sozlamalari, dam olish kunlari nazorati va Ota-onalar uchun real vaqtdagi video stream
+            - Contabo HTTPS server (`https://api.77.216.221.179.sslip.io/api`) bilan avtomatik ulangan — o‘rnatishingiz bilan ishlaydi
+            - To‘lov cheki yuklash/tasdiqlash, Davomat, Tibbiy filtr, Ombor & Menyu, Olib ketish ishonchnomasi (`PickupAuthorization`)
           files: release-artifacts/bolajon-erp-android.apk

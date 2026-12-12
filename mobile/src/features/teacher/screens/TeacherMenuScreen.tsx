@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, ScrollView, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Utensils, AlertTriangle } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -9,7 +8,7 @@ import { extractApiError } from '../../../shared/api/http';
 import { useTeacherGroups, useTeacherMenuPortions } from '../hooks/useTeacherQueries';
 import { useSelectedGroupStore } from '../store/useSelectedGroupStore';
 import { GroupSelectorBar } from '../components/GroupSelectorBar';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 
@@ -31,25 +30,28 @@ export const TeacherMenuScreen: React.FC = () => {
 
   if (groupsQuery.isLoading || portionsQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="MENYU VA PORSIYALAR" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
         <LoadingSpinner message="Taomnoma va porsiyalar hisoblanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (groupsQuery.isError || portionsQuery.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="MENYU VA PORSIYALAR" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
         <ErrorState
           message={extractApiError(groupsQuery.error || portionsQuery.error)}
           onRetry={() => portionsQuery.refetch()}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="MENYU VA PORSIYALAR" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -63,10 +65,6 @@ export const TeacherMenuScreen: React.FC = () => {
         }
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title="Menyu va porsiyalar"
-          subtitle={`${activeGroup?.name || 'Guruh'} — ${currentDate}`}
-        />
 
         <GroupSelectorBar
           groups={groups}
@@ -160,7 +158,7 @@ export const TeacherMenuScreen: React.FC = () => {
           )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

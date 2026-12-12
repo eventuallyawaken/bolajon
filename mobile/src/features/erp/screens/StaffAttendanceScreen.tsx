@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Alert, Modal, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckCheck, Save, Send, ShieldCheck, MessageSquare, X } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -17,8 +16,7 @@ import {
 } from '../hooks/useErpQueries';
 import type { AttendanceRecordItem } from '../types';
 import { PickupsListCard } from '../components/PickupsListCard';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Button } from '../../../shared/ui/Button';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 
@@ -102,23 +100,20 @@ export const StaffAttendanceScreen: React.FC = () => {
 
   if (groupsQuery.isLoading || attQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="KUNLIK DAVOMAT" />
         <LoadingSpinner message="Davomat yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="KUNLIK DAVOMAT" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={attQuery.isRefetching} onRefresh={() => { void attQuery.refetch(); }} colors={[c.primary]} />}
       >
-        <ScreenHeader
-          title="Kunlik Davomat"
-          subtitle={`${date} • ${rows.filter((r) => r.status === 'present').length}/${rows.length} kelgan`}
-          rightAction={<NotificationBellButton />}
-        />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.sm }}>
           {groups.map((g) => (
@@ -216,7 +211,7 @@ export const StaffAttendanceScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 

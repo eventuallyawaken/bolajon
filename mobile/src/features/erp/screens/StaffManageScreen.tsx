@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Plus, Trash2, Edit2, Users, Building2, Settings, Stethoscope, Utensils, Baby } from 'lucide-react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Plus, Trash2, Edit2, Stethoscope, Utensils, Baby, Video } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
 import { formatCurrency } from '../../../shared/lib/formatters';
@@ -12,18 +11,27 @@ import type { StaffMemberItem } from '../types';
 import { StaffFormModal } from '../components/StaffFormModal';
 import { GroupFormModal, BranchFormModal } from '../components/GroupBranchModals';
 import { DirectorSettingsSection } from '../components/DirectorSettingsSection';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { CamerasManagerSection } from '../../cameras/components/CamerasManagerSection';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Button } from '../../../shared/ui/Button';
+
+type ManageTab = 'staff' | 'groups' | 'branches' | 'cameras' | 'settings';
 
 export const StaffManageScreen: React.FC = () => {
   const router = useRouter();
+  const { tab: paramTab } = useLocalSearchParams<{ tab?: string }>();
   const c = useThemeColors();
-  const [tab, setTab] = useState<'staff' | 'groups' | 'branches' | 'settings'>('staff');
+  const [tab, setTab] = useState<ManageTab>('staff');
   const [staffModal, setStaffModal] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMemberItem | null>(null);
   const [groupModal, setGroupModal] = useState(false);
   const [branchModal, setBranchModal] = useState(false);
+
+  useEffect(() => {
+    if (paramTab && ['staff', 'groups', 'branches', 'cameras', 'settings'].includes(paramTab)) {
+      setTab(paramTab as ManageTab);
+    }
+  }, [paramTab]);
 
   const staffQ = useErpStaff();
   const groupsQ = useErpGroups();
@@ -38,21 +46,21 @@ export const StaffManageScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.screen, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="BOSHQARUV & SOZLAMALAR" />
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={staffQ.isRefetching} onRefresh={invalidate} colors={[c.primary]} />}
+        showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title="Bog‘cha Boshqaruvi"
-          subtitle="Xodimlar, Guruhlar, Filiallar va Sozlamalar"
-          rightAction={<NotificationBellButton />}
-        />
-
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.sm }}>
           <View style={styles.shortcutRow}>
-            <TouchableOpacity onPress={() => router.push('/(staff)/children' as any)} style={[styles.shortcut, { backgroundColor: c.primarySoft, borderColor: c.primaryBorder }]}>
-              <Baby size={14} color={c.primaryDark} /><Text style={[styles.shortcutText, { color: c.primaryDark }]}>Bolalar</Text>
+            <TouchableOpacity onPress={() => router.push('/(staff)/cameras' as any)} style={[styles.shortcut, { backgroundColor: c.primarySoft, borderColor: c.primaryBorder }]}>
+              <Video size={14} color={c.primaryDark} /><Text style={[styles.shortcutText, { color: c.primaryDark }]}>Kameralar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/(staff)/children' as any)} style={[styles.shortcut, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
+              <Baby size={14} color={c.textPrimary} /><Text style={[styles.shortcutText, { color: c.textPrimary }]}>Bolalar</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(staff)/warehouse' as any)} style={[styles.shortcut, { backgroundColor: c.warningBg, borderColor: c.warning }]}>
               <Utensils size={14} color={c.warningText} /><Text style={[styles.shortcutText, { color: c.warningText }]}>Menyu & Ombor</Text>
@@ -63,22 +71,25 @@ export const StaffManageScreen: React.FC = () => {
           </View>
         </ScrollView>
 
-        <View style={styles.tabRow}>
-          {[
-            { id: 'staff', label: 'Xodimlar', Icon: Users },
-            { id: 'groups', label: 'Guruhlar', Icon: Users },
-            { id: 'branches', label: 'Filiallar', Icon: Building2 },
-            { id: 'settings', label: 'Sozlamalar', Icon: Settings },
-          ].map((t) => (
-            <TouchableOpacity
-              key={t.id}
-              onPress={() => setTab(t.id as any)}
-              style={[styles.tabBtn, { backgroundColor: tab === t.id ? c.primary : c.surface, borderColor: tab === t.id ? c.primary : c.borderLight }]}
-            >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: tab === t.id ? '#FFF' : c.textPrimary }}>{t.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
+          <View style={styles.tabRow}>
+            {[
+              { id: 'staff', label: 'Xodimlar' },
+              { id: 'groups', label: 'Guruhlar' },
+              { id: 'branches', label: 'Filiallar' },
+              { id: 'cameras', label: 'Kameralar' },
+              { id: 'settings', label: 'Sozlamalar' },
+            ].map((t) => (
+              <TouchableOpacity
+                key={t.id}
+                onPress={() => setTab(t.id as ManageTab)}
+                style={[styles.tabBtn, { backgroundColor: tab === t.id ? c.primary : c.surface, borderColor: tab === t.id ? c.primary : c.borderLight }]}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: tab === t.id ? '#FFF' : c.textPrimary }}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
 
         {tab === 'staff' && (
           <>
@@ -134,24 +145,25 @@ export const StaffManageScreen: React.FC = () => {
           </>
         )}
 
+        {tab === 'cameras' && <CamerasManagerSection />}
         {tab === 'settings' && <DirectorSettingsSection />}
       </ScrollView>
 
       <StaffFormModal visible={staffModal} editing={editingStaff} onSaved={invalidate} onClose={() => setStaffModal(false)} />
       <GroupFormModal visible={groupModal} onSaved={invalidate} onClose={() => setGroupModal(false)} />
       <BranchFormModal visible={branchModal} onSaved={invalidate} onClose={() => setBranchModal(false)} />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  scrollContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  screen: { flex: 1 },
+  scrollContent: { padding: 12, paddingBottom: 28 },
   shortcutRow: { flexDirection: 'row', gap: 8 },
   shortcut: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, borderWidth: 1 },
   shortcutText: { fontSize: 12, fontWeight: '700' },
-  tabRow: { flexDirection: 'row', gap: 6, marginBottom: spacing.md },
-  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: radius.md, borderWidth: 1, alignItems: 'center' },
+  tabRow: { flexDirection: 'row', gap: 6 },
+  tabBtn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.full, borderWidth: 1, alignItems: 'center' },
   card: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.md, marginBottom: spacing.sm },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   iconsRow: { flexDirection: 'row', gap: 14 },

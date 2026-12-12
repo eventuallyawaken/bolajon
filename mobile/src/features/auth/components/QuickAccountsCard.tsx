@@ -15,30 +15,33 @@ const ACCOUNTS: {
   label: string;
   identifier: string;
   sub: string;
+  mockOnly?: boolean;
   Icon: React.ComponentType<{ size?: number; color?: string }>;
 }[] = [
   { role: 'parent', label: 'Ota-ona', identifier: '+998 90 777 88 99', sub: 'Shavkat Rahimov', Icon: Baby },
   { role: 'teacher', label: 'Tarbiyachi', identifier: '+998 90 234 11 22', sub: 'Zilola Rahimova', Icon: UserCheck },
-  { role: 'director', label: 'Direktor', identifier: '+998 90 123 45 67', sub: 'Dilnoza Murodova', Icon: Shield },
-  { role: 'accountant', label: 'Hisobchi', identifier: '+998 90 345 67 89', sub: 'Bosh hisobchi', Icon: Wallet },
-  { role: 'nurse', label: 'Hamshira', identifier: '+998 90 456 78 90', sub: 'Tibbiyot', Icon: Stethoscope },
-  { role: 'chef', label: 'Bosh oshpaz', identifier: 'oshpaz', sub: 'Oshxona & Ombor', Icon: ChefHat },
-  { role: 'guard', label: 'Qo‘riqchi', identifier: 'qorovul', sub: 'Darvoza & Olib ketish', Icon: KeyRound },
+  { role: 'director', label: 'Direktor', identifier: '+998 90 123 45 66', sub: 'Dilnoza Murodova', Icon: Shield },
+  { role: 'accountant', label: 'Hisobchi', identifier: '+998 93 456 33 44', sub: 'Nodira Aliyeva', Icon: Wallet },
+  { role: 'nurse', label: 'Hamshira', identifier: '+998 97 567 44 55', sub: 'Feruza Karimova', Icon: Stethoscope },
+  { role: 'superadmin', label: 'Superadmin', identifier: '+998 90 000 00 01', sub: 'Bobur Alimov', Icon: Shield },
+  { role: 'chef', label: 'Bosh oshpaz', identifier: 'oshpaz', sub: 'Oshxona & Ombor', mockOnly: true, Icon: ChefHat },
+  { role: 'guard', label: 'Qo‘riqchi', identifier: 'qorovul', sub: 'Darvoza & Olib ketish', mockOnly: true, Icon: KeyRound },
 ];
 
 export const QuickAccountsCard: React.FC<QuickAccountsCardProps> = ({ useMock, onSelect }) => {
   const c = useThemeColors();
+  const visibleAccounts = useMock ? ACCOUNTS : ACCOUNTS.filter((a) => !a.mockOnly);
 
   return (
     <View style={styles.section}>
       <Text style={[styles.title, { color: c.textMuted }]}>
         {useMock
           ? 'Tezkor sinov hisoblari (Offline demo — 1 bosishda kirish):'
-          : 'Tezkor to‘ldirish (Haqiqiy DB hisoblari):'}
+          : 'Tezkor to‘ldirish (Jonli server hisoblari):'}
       </Text>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {ACCOUNTS.map((acc) => {
+        {visibleAccounts.map((acc) => {
           const IconComp = acc.Icon;
           return (
             <TouchableOpacity

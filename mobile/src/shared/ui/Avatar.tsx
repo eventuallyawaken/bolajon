@@ -8,6 +8,8 @@ interface AvatarProps {
   size?: number;
   bg?: string;
   color?: string;
+  borderColor?: string;
+  borderWidth?: number;
 }
 
 export const Avatar: React.FC<AvatarProps> = ({
@@ -16,10 +18,13 @@ export const Avatar: React.FC<AvatarProps> = ({
   size = 40,
   bg,
   color,
+  borderColor,
+  borderWidth = 1,
 }) => {
   const c = useThemeColors();
   const resolvedBg = bg || c.primarySoft;
   const resolvedColor = color || c.primary;
+  const resolvedBorderColor = borderColor || c.primaryBorder;
 
   const initials = name
     ? name
@@ -41,8 +46,8 @@ export const Avatar: React.FC<AvatarProps> = ({
             width: size,
             height: size,
             borderRadius: size / 2,
-            borderWidth: 1,
-            borderColor: c.primaryBorder,
+            borderWidth,
+            borderColor: resolvedBorderColor,
           },
         ]}
       />
@@ -58,8 +63,8 @@ export const Avatar: React.FC<AvatarProps> = ({
           height: size,
           borderRadius: size / 2,
           backgroundColor: resolvedBg,
-          borderWidth: 1,
-          borderColor: c.primaryBorder,
+          borderWidth,
+          borderColor: resolvedBorderColor,
         },
       ]}
     >

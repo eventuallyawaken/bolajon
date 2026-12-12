@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Utensils, Package, Plus, Trash2, AlertTriangle } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -13,8 +12,7 @@ import {
   useInvalidateErp,
 } from '../hooks/useErpQueries';
 import { MenuFormModal, StockFormModal } from '../components/WarehouseMenuModals';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Badge } from '../../../shared/ui/Badge';
 import { Button } from '../../../shared/ui/Button';
 
@@ -38,16 +36,12 @@ export const StaffWarehouseMenuScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="MENYU VA OMBOR" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={menuQ.isRefetching} onRefresh={invalidate} colors={[c.primary]} />}
       >
-        <ScreenHeader
-          title="Menyu va Ombor"
-          subtitle="Kunlik taomnoma va oziq-ovqat zaxirasi"
-          rightAction={<NotificationBellButton />}
-        />
 
         {canSeeStock && (
           <View style={styles.tabRow}>
@@ -133,7 +127,7 @@ export const StaffWarehouseMenuScreen: React.FC = () => {
 
       <MenuFormModal visible={menuModal} onSaved={invalidate} onClose={() => setMenuModal(false)} />
       <StockFormModal visible={stockModal} onSaved={invalidate} onClose={() => setStockModal(false)} />
-    </SafeAreaView>
+    </View>
   );
 };
 

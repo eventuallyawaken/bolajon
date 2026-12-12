@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { User, LogOut, School } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
@@ -9,7 +8,7 @@ import { useAuthStore } from '../../../shared/store/useAuthStore';
 import { useServerConfig } from '../../../shared/config/serverConfig';
 import { useTeacherGroups } from '../hooks/useTeacherQueries';
 import { useSelectedGroupStore } from '../store/useSelectedGroupStore';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 
 export const TeacherProfileScreen: React.FC = () => {
   const router = useRouter();
@@ -40,12 +39,9 @@ export const TeacherProfileScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="XODIM KABINETI" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenHeader
-          title="Xodim kabineti"
-          subtitle="Shaxsiy ma’lumotlar va biriktirilgan guruh"
-        />
 
         {/* Teacher Card */}
         <View style={[styles.userCard, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
@@ -126,7 +122,7 @@ export const TeacherProfileScreen: React.FC = () => {
           <Text style={[styles.logoutText, { color: c.dangerText }]}>Chiqish</Text>
         </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

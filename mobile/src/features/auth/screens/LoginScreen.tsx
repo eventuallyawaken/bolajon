@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { z } from 'zod';
 import { Server, WifiOff } from 'lucide-react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
 import {
@@ -62,9 +63,10 @@ export const LoginScreen: React.FC = () => {
       if (useMock) {
         const val = parsed.data.identifier.toLowerCase();
         let demoRole: UserRole = 'parent';
-        if (val.includes('123 45 67') || val.includes('direk')) demoRole = 'director';
-        else if (val.includes('345 67 89') || val.includes('hisob')) demoRole = 'accountant';
-        else if (val.includes('456 78 90') || val.includes('hamsh')) demoRole = 'nurse';
+        if (val.includes('123 45 66') || val.includes('123 45 67') || val.includes('direk')) demoRole = 'director';
+        else if (val.includes('456 33 44') || val.includes('345 67 89') || val.includes('hisob')) demoRole = 'accountant';
+        else if (val.includes('567 44 55') || val.includes('456 78 90') || val.includes('hamsh')) demoRole = 'nurse';
+        else if (val.includes('000 00 01') || val.includes('super')) demoRole = 'superadmin';
         else if (val.includes('oshpaz') || val.includes('chef')) demoRole = 'chef';
         else if (val.includes('qorovul') || val.includes('guard')) demoRole = 'guard';
         else if (val.includes('234 11 22') || val.includes('tarbi')) demoRole = 'teacher';
@@ -118,7 +120,16 @@ export const LoginScreen: React.FC = () => {
 
           <View style={styles.brandSection}>
             <View style={[styles.logoBox, { backgroundColor: c.primary }]}>
-              <Text style={styles.logoIconText}>B</Text>
+              <Svg width={34} height={34} viewBox="0 0 24 24" fill="none">
+                <Circle cx={12} cy={12} r={9} stroke="#FFFFFF" strokeWidth={2.2} />
+                <Circle cx={12} cy={12} r={3} stroke="#FFFFFF" strokeWidth={2.2} />
+                <Path
+                  d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"
+                  stroke="#FFFFFF"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                />
+              </Svg>
             </View>
             <Text style={[styles.appName, { color: c.textPrimary }]}>Bolajon ERP</Text>
             <Text style={[styles.tagline, { color: c.textSecondary }]}>
@@ -131,7 +142,7 @@ export const LoginScreen: React.FC = () => {
 
             <Input
               label="Login, telefon raqam yoki email"
-              placeholder="Masalan: ahadjon yoki +998 90 123 45 67"
+              placeholder="Masalan: +998 90 123 45 66"
               autoCapitalize="none"
               autoCorrect={false}
               value={identifier}

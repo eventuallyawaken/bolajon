@@ -206,6 +206,8 @@ export const coreApi = {
         debtReminderDayOfMonth: 5,
         directorDailySummaryEnabled: true,
         parentDailyReportEnabled: true,
+        camerasEnabled: true,
+        hideCamerasOnWeekends: true,
       };
     }
     const res = await http.get('/settings');

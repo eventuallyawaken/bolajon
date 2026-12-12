@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Linking, Alert, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Search, UserPlus, Phone, Trash2 } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -9,13 +9,14 @@ import { extractApiError } from '../../../shared/api/http';
 import { coreApi } from '../api/coreApi';
 import { useErpChildren, useErpGroups, useInvalidateErp } from '../hooks/useErpQueries';
 import { AdmitChildModal } from '../components/AdmitChildModal';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { Button } from '../../../shared/ui/Button';
 
 export const StaffChildrenScreen: React.FC = () => {
   const c = useThemeColors();
+  const router = useRouter();
+  const { admit } = useLocalSearchParams<{ admit?: string }>();
   const { role, activeBranchId } = useAuthStore();
   const canAdmit = role === 'director' || role === 'teacher';
   const canDelete = role === 'director';
@@ -25,6 +26,12 @@ export const StaffChildrenScreen: React.FC = () => {
   const invalidate = useInvalidateErp();
   const [search, setSearch] = useState('');
   const [admitOpen, setAdmitOpen] = useState(false);
+
+  useEffect(() => {
+    if (admit === '1' && canAdmit) {
+      setAdmitOpen(true);
+    }
+  }, [admit, canAdmit]);
 
   const list = (childrenQuery.data || []).filter((ch) =>
     `${ch.fullName} ${ch.groupName} ${ch.parentName}`.toLowerCase().includes(search.toLowerCase())
@@ -49,16 +56,12 @@ export const StaffChildrenScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="BOLALAR RO‘YXATI" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={childrenQuery.isRefetching} onRefresh={() => { void childrenQuery.refetch(); }} colors={[c.primary]} />}
       >
-        <ScreenHeader
-          title="Bolalar Ro‘yxati"
-          subtitle={`Jami ${list.length} ta tarbiyalanuvchi`}
-          rightAction={<NotificationBellButton />}
-        />
 
         <View style={styles.topActions}>
           <View style={[styles.searchBox, { backgroundColor: c.surface, borderColor: c.borderLight }]}>
@@ -118,9 +121,12 @@ export const StaffChildrenScreen: React.FC = () => {
         visible={admitOpen}
         groups={groupsQuery.data || []}
         onCreated={invalidate}
-        onClose={() => setAdmitOpen(false)}
+        onClose={() => {
+          setAdmitOpen(false);
+          if (admit) router.setParams({ admit: undefined });
+        }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -8,7 +8,6 @@ import {
   RefreshControl,
   StyleSheet,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, AlertCircle, Phone, Users } from 'lucide-react-native';
 import { radius, spacing, typography } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -20,7 +19,7 @@ import type { StudentAttendanceItem } from '../types';
 import { GroupSelectorBar } from '../components/GroupSelectorBar';
 import { StudentDetailModal } from '../components/StudentDetailModal';
 import { Avatar } from '../../../shared/ui/Avatar';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -54,15 +53,17 @@ export const TeacherGroupScreen: React.FC = () => {
 
   if (groupsQuery.isLoading || studentsQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="MENING GURUHIM" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
         <LoadingSpinner message="Guruh bolalari yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (groupsQuery.isError || studentsQuery.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader subtitle="MENING GURUHIM" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
         <ErrorState
           message={extractApiError(groupsQuery.error || studentsQuery.error)}
           onRetry={() => {
@@ -70,12 +71,13 @@ export const TeacherGroupScreen: React.FC = () => {
             studentsQuery.refetch();
           }}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader subtitle="MENING GURUHIM" homeRoute="/(teacher)/attendance" profileRoute="/(teacher)/profile" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -89,10 +91,6 @@ export const TeacherGroupScreen: React.FC = () => {
         }
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title="Mening guruhim"
-          subtitle={`${activeGroup?.name || 'Guruh'} — ${students.length} ta bola`}
-        />
 
         <GroupSelectorBar
           groups={groups}
@@ -209,7 +207,7 @@ export const TeacherGroupScreen: React.FC = () => {
         student={selectedStudent}
         onClose={() => setModalVisible(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

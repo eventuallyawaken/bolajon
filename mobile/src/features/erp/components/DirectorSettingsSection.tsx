@@ -23,6 +23,8 @@ export const DirectorSettingsSection: React.FC = () => {
   const [telegramEnabled, setTelegramEnabled] = useState(true);
   const [directorSummary, setDirectorSummary] = useState(true);
   const [parentReport, setParentReport] = useState(true);
+  const [camerasEnabled, setCamerasEnabled] = useState(true);
+  const [hideCamerasOnWeekends, setHideCamerasOnWeekends] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -36,6 +38,8 @@ export const DirectorSettingsSection: React.FC = () => {
       setTelegramEnabled(Boolean(data.telegramBotEnabled));
       setDirectorSummary(Boolean(data.directorDailySummaryEnabled));
       setParentReport(Boolean(data.parentDailyReportEnabled));
+      setCamerasEnabled(data.camerasEnabled !== false);
+      setHideCamerasOnWeekends(data.hideCamerasOnWeekends !== false);
     }
   }, [data]);
 
@@ -52,6 +56,8 @@ export const DirectorSettingsSection: React.FC = () => {
         telegramBotEnabled: telegramEnabled,
         directorDailySummaryEnabled: directorSummary,
         parentDailyReportEnabled: parentReport,
+        camerasEnabled,
+        hideCamerasOnWeekends,
       });
       invalidate();
       Alert.alert('Saqlandi', 'Direktor sozlamalari muvaffaqiyatli saqlandi.');
@@ -103,6 +109,8 @@ export const DirectorSettingsSection: React.FC = () => {
       <ToggleRow label="Telegram bot xabarlari faol" val={telegramEnabled} onChange={setTelegramEnabled} c={c} />
       <ToggleRow label="19:00 Direktor kunlik svodkasi" val={directorSummary} onChange={setDirectorSummary} c={c} />
       <ToggleRow label="18:00 Ota-ona kunlik hisoboti" val={parentReport} onChange={setParentReport} c={c} />
+      <ToggleRow label="Ota-onalar uchun jonli kameralar yoqilgan" val={camerasEnabled} onChange={setCamerasEnabled} c={c} />
+      <ToggleRow label="Shanba–Yakshanba dam olish kunlari kameralarni yopish" val={hideCamerasOnWeekends} onChange={setHideCamerasOnWeekends} c={c} />
 
       <Button title="Sozlamalarni saqlash" loading={saving} onPress={handleSave} style={{ marginTop: spacing.sm }} />
     </View>

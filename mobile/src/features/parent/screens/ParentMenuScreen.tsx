@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, RefreshControl, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { Utensils } from 'lucide-react-native';
 import { spacing } from '../../../shared/theme/tokens';
 import { useThemeColors } from '../../../shared/theme/useThemeStore';
@@ -15,8 +14,7 @@ import { ChildSelectorPill } from '../components/ChildSelectorPill';
 import { AllergyBanner } from '../components/AllergyBanner';
 import { MealCard } from '../components/MealCard';
 import { FoodPreferencesModal } from '../components/FoodPreferencesModal';
-import { NotificationBellButton } from '../../../shared/ui/NotificationBellButton';
-import { ScreenHeader } from '../../../shared/ui/ScreenHeader';
+import { MobileBrandHeader } from '../../../shared/ui/MobileBrandHeader';
 import { LoadingSpinner } from '../../../shared/ui/LoadingSpinner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -36,21 +34,24 @@ export const ParentMenuScreen: React.FC = () => {
 
   if (menuQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader variant="parent" subtitle="KUNLIK MENYU" />
         <LoadingSpinner message="Kunlik taomnoma yuklanmoqda..." />
-      </SafeAreaView>
+      </View>
     );
   }
   if (menuQuery.isError) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+      <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+        <MobileBrandHeader variant="parent" subtitle="KUNLIK MENYU" />
         <ErrorState message={extractApiError(menuQuery.error)} onRetry={() => menuQuery.refetch()} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: c.canvas }]} edges={['top']}>
+    <View style={[styles.safeArea, { backgroundColor: c.canvas }]}>
+      <MobileBrandHeader variant="parent" subtitle="KUNLIK MENYU" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -58,11 +59,6 @@ export const ParentMenuScreen: React.FC = () => {
         }
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title="Kunlik menyu"
-          subtitle={selectedChild ? `${selectedChild.fullName} uchun` : 'Bugungi ovqatlanish'}
-          rightAction={<NotificationBellButton />}
-        />
 
         <ChildSelectorPill
           childrenList={childrenList}
@@ -109,7 +105,7 @@ export const ParentMenuScreen: React.FC = () => {
           onClose={() => setPrefsOpen(false)}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
