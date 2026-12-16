@@ -2,6 +2,45 @@ import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
 import { resolveHasBranches } from './branchPolicy.js';
 
+export async function resolveDefaultBranchId(
+  tenantId: string,
+  preferredBranchId?: string | null
+): Promise<string> {
+  if (preferredBranchId) {
+    const valid = await prisma.branch.findFirst({
+      where: { id: preferredBranchId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+    if (valid) return valid.id;
+  }
+
+  const active = await prisma.branch.findFirst({
+    where: { tenantId, deletedAt: null },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+  if (active) return active.id;
+
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { name: true, directorName: true, phone: true },
+  });
+
+  const restoredOrCreated = await prisma.branch.create({
+    data: {
+      tenantId,
+      name: 'Asosiy filial',
+      address: tenant?.name || 'Asosiy bino',
+      managerName: tenant?.directorName || 'Direktor',
+      phone: tenant?.phone || '+998 90 000 00 00',
+      capacity: 150,
+      groupsCount: 1,
+      status: 'active',
+    },
+  });
+  return restoredOrCreated.id;
+}
+
 export const branchesService = {
   async getBranchesWithMeta(tenantId: string) {
     const [tenant, branches] = await Promise.all([
@@ -152,8 +191,20 @@ export const branchesService = {
       prisma.branch.findMany({
         where: { tenantId, deletedAt: null },
         select: { id: true, name: true },
+        orderBy: { createdAt: 'asc' },
       }),
     ]);
+
+    if (remaining.length > 0) {
+      const fallbackBranchId = remaining[0].id;
+      await prisma.$transaction([
+        prisma.group.updateMany({ where: { tenantId, branchId: id }, data: { branchId: fallbackBranchId } }),
+        prisma.child.updateMany({ where: { tenantId, branchId: id }, data: { branchId: fallbackBranchId } }),
+        prisma.user.updateMany({ where: { tenantId, branchId: id }, data: { branchId: fallbackBranchId } }),
+        prisma.paymentCard.updateMany({ where: { tenantId, branchId: id }, data: { branchId: fallbackBranchId } }),
+        prisma.camera.updateMany({ where: { tenantId, branchId: id }, data: { branchId: fallbackBranchId } }),
+      ]);
+    }
 
     if (
       remaining.length === 0 ||

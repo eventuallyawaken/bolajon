@@ -6,10 +6,12 @@ import { StaffTable } from '../components/StaffTable';
 import { AddStaffModal } from '../components/AddStaffModal';
 import { EditStaffModal } from '../components/EditStaffModal';
 import { Button } from '@/shared/ui/Button';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const StaffPage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [roleFilter, setRoleFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -18,11 +20,21 @@ export const StaffPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    staffApi.getStaffList().then((res) => {
-      setStaffList(res);
-      setIsLoading(false);
-    });
-  }, []);
+    let active = true;
+    setIsLoading(true);
+    staffApi
+      .getStaffList()
+      .then((res) => {
+        if (!active) return;
+        setStaffList(res);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [branchSync]);
 
   const filteredStaff = useMemo(() => {
     return staffList.filter((st) => {

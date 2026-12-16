@@ -17,10 +17,12 @@ import { EditStockModal } from '../components/EditStockModal';
 import { AddMenuModal } from '../components/AddMenuModal';
 import { EditMenuModal } from '../components/EditMenuModal';
 import { Button } from '@/shared/ui/Button';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const WarehousePage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const [activeTab, setActiveTab] = useState<'stock' | 'menu'>('stock');
   const [stockItems, setStockItems] = useState<WarehouseItem[]>([]);
   const [menuItems, setMenuItems] = useState<DailyMenuItem[]>([]);
@@ -34,17 +36,26 @@ export const WarehousePage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    setIsLoading(true);
     Promise.all([
       warehouseApi.getWarehouseItems(),
       warehouseApi.getDailyMenu(),
       childrenApi.getChildren().catch(() => []),
-    ]).then(([items, menus, kids]) => {
-      setStockItems(items);
-      setMenuItems(menus);
-      setChildrenList(kids);
-      setIsLoading(false);
-    });
-  }, []);
+    ])
+      .then(([items, menus, kids]) => {
+        if (!active) return;
+        setStockItems(items);
+        setMenuItems(menus);
+        setChildrenList(kids);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [branchSync]);
 
   const handleAddStock = async (input: AddStockInput) => {
     const created = await warehouseApi.addStockItem(input);

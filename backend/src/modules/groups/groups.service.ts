@@ -1,5 +1,6 @@
 import { prisma } from '../../config/db.js';
 import { NotFoundError } from '../../common/errors/AppError.js';
+import { resolveDefaultBranchId } from '../branches/branches.service.js';
 
 export const groupsService = {
   async getGroups(tenantId: string, branchId?: string) {
@@ -38,15 +39,7 @@ export const groupsService = {
     colorTag?: string;
     branchId?: string;
   }) {
-    // If branchId is not given, find first branch of tenant
-    let targetBranchId = input.branchId || branchId;
-    if (!targetBranchId) {
-      const firstBranch = await prisma.branch.findFirst({
-        where: { tenantId, deletedAt: null },
-      });
-      targetBranchId = firstBranch?.id;
-    }
-    if (!targetBranchId) throw new NotFoundError('Filial topilmadi');
+    const targetBranchId = await resolveDefaultBranchId(tenantId, input.branchId || branchId);
 
     return prisma.group.create({
       data: {

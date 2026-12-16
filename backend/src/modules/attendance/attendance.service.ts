@@ -20,19 +20,25 @@ function makeInitials(fullName: string) {
 
 export const attendanceService = {
   async getAttendance(tenantId: string, groupId: string, date: string, branchId?: string) {
+    const isAllGroups = !groupId || groupId === 'all';
     const children = await prisma.child.findMany({
-      where: { tenantId, groupId, deletedAt: null, ...(branchId ? { branchId } : {}) },
+      where: {
+        tenantId,
+        deletedAt: null,
+        ...(!isAllGroups ? { groupId } : {}),
+        ...(branchId ? { branchId } : {}),
+      },
       include: {
         group: { select: { name: true } },
         parents: {
           include: { parent: true },
         },
       },
-      orderBy: { fullName: 'asc' },
+      orderBy: [{ group: { name: 'asc' } }, { fullName: 'asc' }],
     });
 
     const existingRecords = await prisma.attendance.findMany({
-      where: { tenantId, groupId, date },
+      where: { tenantId, date, ...(!isAllGroups ? { groupId } : {}) },
     });
 
     const recordsMap = new Map(existingRecords.map((r) => [r.childId, r]));
@@ -81,11 +87,20 @@ export const attendanceService = {
     },
     checkedByName?: string
   ) {
-    const group = await prisma.group.findUnique({
-      where: { id: input.groupId },
-      select: { branchId: true, name: true },
-    });
+    const isAllGroups = !input.groupId || input.groupId === 'all';
+    const group = !isAllGroups
+      ? await prisma.group.findUnique({
+          where: { id: input.groupId },
+          select: { branchId: true, name: true },
+        })
+      : null;
     const finalBranchId = branchId || group?.branchId;
+
+    const childRowsForMeta = await prisma.child.findMany({
+      where: { id: { in: input.records.map((r) => r.childId) }, tenantId },
+      select: { id: true, groupId: true, branchId: true, fullName: true },
+    });
+    const childMetaMap = new Map(childRowsForMeta.map((c) => [c.id, c]));
 
     const existingBefore = await prisma.attendance.findMany({
       where: {
@@ -99,6 +114,9 @@ export const attendanceService = {
     const txResult = await prisma.$transaction(async (tx) => {
       // 1. Upsert attendance records
       for (const rec of input.records) {
+        const meta = childMetaMap.get(rec.childId);
+        const recGroupId = !isAllGroups ? input.groupId : meta?.groupId || '';
+        const recBranchId = finalBranchId || meta?.branchId || '';
         const isSickHealth = ['flu', 'fever', 'quarantine', 'cold', 'complaint'].includes(rec.healthStatus);
         const finalStatus = rec.isPresent
           ? rec.status === 'absent' || rec.status === 'excused'
@@ -124,8 +142,8 @@ export const attendanceService = {
           },
           create: {
             tenantId,
-            branchId: finalBranchId || '',
-            groupId: input.groupId,
+            branchId: recBranchId,
+            groupId: recGroupId,
             childId: rec.childId,
             date: input.date,
             isPresent: rec.isPresent,
@@ -280,11 +298,12 @@ export const attendanceService = {
 
   async sendParentAlerts(tenantId: string, groupId?: string, dateStr?: string): Promise<number> {
     const date = dateStr || new Date().toISOString().slice(0, 10);
+    const isAllGroups = !groupId || groupId === 'all';
     const records = await prisma.attendance.findMany({
       where: {
         tenantId,
         date,
-        ...(groupId ? { groupId } : {}),
+        ...(!isAllGroups ? { groupId } : {}),
         OR: [
           { isPresent: false },
           { temperature: { gt: 37.2 } },
@@ -318,9 +337,15 @@ export const attendanceService = {
     return sent;
   },
 
-  async markAllPresent(tenantId: string, groupId: string, date: string) {
+  async markAllPresent(tenantId: string, groupId: string, date: string, branchId?: string) {
+    const isAllGroups = !groupId || groupId === 'all';
     const children = await prisma.child.findMany({
-      where: { tenantId, groupId, deletedAt: null },
+      where: {
+        tenantId,
+        deletedAt: null,
+        ...(!isAllGroups ? { groupId } : {}),
+        ...(branchId ? { branchId } : {}),
+      },
     });
 
     for (const c of children) {
@@ -330,7 +355,7 @@ export const attendanceService = {
         create: {
           tenantId,
           branchId: c.branchId,
-          groupId,
+          groupId: c.groupId,
           childId: c.id,
           date,
           isPresent: true,
@@ -341,7 +366,7 @@ export const attendanceService = {
       });
     }
 
-    return this.getAttendance(tenantId, groupId, date);
+    return this.getAttendance(tenantId, groupId, date, branchId);
   },
 
   async getPickupAuthorizations(
@@ -350,6 +375,7 @@ export const attendanceService = {
     groupId?: string,
     branchId?: string
   ) {
+    const isAllGroups = !groupId || groupId === 'all';
     const items = await prisma.pickupAuthorization.findMany({
       where: {
         tenantId,
@@ -357,7 +383,7 @@ export const attendanceService = {
         status: { not: 'cancelled' },
         child: {
           deletedAt: null,
-          ...(groupId ? { groupId } : branchId ? { branchId } : {}),
+          ...(!isAllGroups ? { groupId } : branchId ? { branchId } : {}),
         },
       },
       include: {

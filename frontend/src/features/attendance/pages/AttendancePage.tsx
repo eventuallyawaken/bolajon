@@ -8,13 +8,15 @@ import { AttendanceSummaryStrip } from '../components/AttendanceSummaryStrip';
 import { AttendanceTable } from '../components/AttendanceTable';
 import { Button } from '@/shared/ui/Button';
 import { useAuthStore } from '@/shared/store/useAuthStore';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const AttendancePage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const user = useAuthStore((s) => s.user);
   const [groups, setGroups] = useState<KindergartenGroup[]>([]);
-  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState('all');
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [pickups, setPickups] = useState<StaffPickupRecord[]>([]);
   const [confirmingPickupId, setConfirmingPickupId] = useState<string | null>(null);
@@ -25,13 +27,14 @@ export const AttendancePage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true);
     groupsApi
       .getGroups()
       .then((list) => {
         if (!active) return;
         setGroups(list);
         setSelectedGroupId((prev) =>
-          prev && list.some((g) => g.id === prev) ? prev : list[0]?.id || ''
+          prev === 'all' || (prev && list.some((g) => g.id === prev)) ? prev : 'all'
         );
       })
       .finally(() => {
@@ -40,7 +43,7 @@ export const AttendancePage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [branchSync]);
 
   const loadAttendance = useCallback(async (groupId: string, date: string) => {
     if (!groupId) {
@@ -67,11 +70,16 @@ export const AttendancePage: React.FC = () => {
     if (selectedGroupId) {
       void loadAttendance(selectedGroupId, attendanceDate);
     }
-  }, [selectedGroupId, attendanceDate, loadAttendance]);
+  }, [selectedGroupId, attendanceDate, branchSync, loadAttendance]);
 
   const selectedGroupObj = useMemo(
     () => groups.find((g) => g.id === selectedGroupId),
     [groups, selectedGroupId]
+  );
+
+  const totalAllChildren = useMemo(
+    () => groups.reduce((acc, g) => acc + (g.currentCount || 0), 0),
+    [groups]
   );
 
   const summary = useMemo(() => {
@@ -198,13 +206,16 @@ export const AttendancePage: React.FC = () => {
         <div className="attendance-filters">
           <select
             className="branch-select"
-            style={{ width: 'auto', minWidth: 'min(100%, 220px)' }}
+            style={{ width: 'auto', minWidth: 'min(100%, 240px)' }}
             value={selectedGroupId}
             onChange={(e) => setSelectedGroupId(e.target.value)}
           >
+            <option value="all">
+              Barcha guruhlar ({totalAllChildren} ta bola)
+            </option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.name} ({g.ageRange})
+                {g.name} ({g.ageRange}) — {g.currentCount} bola
               </option>
             ))}
           </select>

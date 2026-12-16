@@ -8,10 +8,12 @@ import { ChildrenTable } from '../components/ChildrenTable';
 import { AddChildModal } from '../components/AddChildModal';
 import { Button } from '@/shared/ui/Button';
 import { useAuthStore, normalizeRole } from '@/shared/store/useAuthStore';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const ChildrenPage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const user = useAuthStore((s) => s.user);
   const role = normalizeRole(user?.role);
   const canAdmit = role === 'director' || role === 'teacher';
@@ -26,13 +28,21 @@ export const ChildrenPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    setIsLoading(true);
     Promise.all([childrenApi.getChildren(), groupsApi.getGroups()])
       .then(([cList, gList]) => {
+        if (!active) return;
         setChildrenList(cList);
         setGroups(gList);
       })
-      .finally(() => setIsLoading(false));
-  }, []);
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [branchSync]);
 
   const filteredChildren = useMemo(() => {
     return childrenList.filter((c) => {

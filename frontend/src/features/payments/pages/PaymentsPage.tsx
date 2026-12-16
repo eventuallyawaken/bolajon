@@ -13,10 +13,12 @@ import { AddPaymentModal } from '../components/AddPaymentModal';
 import { PaymentCardsManager } from '../components/PaymentCardsManager';
 import { PaymentReviewModal } from '../components/PaymentReviewModal';
 import { Button } from '@/shared/ui/Button';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const PaymentsPage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const [activeTab, setActiveTab] = useState<'payments' | 'cards'>('payments');
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [cards, setCards] = useState<PaymentCard[]>([]);
@@ -40,8 +42,9 @@ export const PaymentsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setIsLoading(true);
     void refreshData();
-  }, [refreshData]);
+  }, [refreshData, branchSync]);
 
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {

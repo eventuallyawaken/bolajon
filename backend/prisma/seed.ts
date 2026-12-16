@@ -152,13 +152,16 @@ async function main() {
     },
   });
 
-  // 5. Branch (use existing Chilonzor branch if present)
+  // 5. Branch (ensure single active default branch on demoTenant without showing custom switcher)
   let branchChilonzor = await prisma.branch.findFirst({
     where: { tenantId: demoTenant.id, deletedAt: null },
+    orderBy: { createdAt: 'asc' },
   });
   if (!branchChilonzor) {
-    branchChilonzor = await prisma.branch.create({
-      data: {
+    branchChilonzor = await prisma.branch.upsert({
+      where: { id: 'branch-chilonzor' },
+      update: { deletedAt: null, status: 'active', name: 'Chilonzor filiali' },
+      create: {
         id: 'branch-chilonzor',
         tenantId: demoTenant.id,
         name: 'Chilonzor filiali',
@@ -169,6 +172,16 @@ async function main() {
         groupsCount: 2,
         status: 'active',
       },
+    });
+  }
+  const activeBranchCount = await prisma.branch.count({
+    where: { tenantId: demoTenant.id, deletedAt: null },
+  });
+  if (activeBranchCount <= 1) {
+    const prevFeat = (demoTenant.features as Record<string, any>) || {};
+    await prisma.tenant.update({
+      where: { id: demoTenant.id },
+      data: { features: { ...prevFeat, hasCustomBranches: false } },
     });
   }
 
@@ -487,175 +500,362 @@ async function main() {
     });
   }
 
-  // 10. Rich Demo Showcase Data (groups, extra children, medical flag, cards, pending receipt, expenses, warehouse, pickups, notifications)
-  let grpYulduz = await prisma.group.findFirst({ where: { id: 'grp-yulduzcha' } });
-  if (!grpYulduz) {
-    grpYulduz = await prisma.group.upsert({
-      where: { id: 'grp-yulduzcha' },
-      update: {},
-      create: {
-        id: 'grp-yulduzcha',
-        tenantId: demoTenant.id,
-        branchId: branchChilonzor.id,
-        name: 'Yulduzcha guruhi',
-        ageRange: '4–5 yosh',
-        roomNumber: '102',
-        mainTeacherName: 'Madina Karimova',
-        assistantTeacher: 'Dilafruz Sobirova',
-        capacity: 25,
-        colorTag: '#0284c7',
-      },
-    });
-  }
-
-  await prisma.group.upsert({
-    where: { id: 'grp-quyoshcha' },
-    update: {},
+  // 10. Clean 2 Groups + 10 Children (all linked to real parents & unified branch)
+  const grpKichkintoylar = await prisma.group.upsert({
+    where: { id: 'grp-kichkintoylar' },
+    update: {
+      branchId: branchChilonzor.id,
+      deletedAt: null,
+      name: 'Kichkintoylar guruhi',
+      ageRange: '2–3 yosh',
+      roomNumber: '101',
+      mainTeacherName: 'Zilola Rahimova',
+      capacity: 20,
+    },
     create: {
-      id: 'grp-quyoshcha',
+      id: 'grp-kichkintoylar',
       tenantId: demoTenant.id,
       branchId: branchChilonzor.id,
-      name: 'Quyoshcha guruhi',
-      ageRange: '5–6 yosh',
-      roomNumber: '103',
-      mainTeacherName: 'Shaxnoza Toshmatova',
-      assistantTeacher: 'Guli Nazarova',
-      capacity: 22,
-      colorTag: '#d97706',
+      name: 'Kichkintoylar guruhi',
+      ageRange: '2–3 yosh',
+      roomNumber: '101',
+      mainTeacherName: 'Zilola Rahimova',
+      assistantTeacher: 'Muhabbat Alimova',
+      capacity: 20,
+      colorTag: '#0d9488',
     },
   });
 
-  const firstGroup = await prisma.group.findFirst({
-    where: { tenantId: demoTenant.id, deletedAt: null },
+  const grpYulduz = await prisma.group.upsert({
+    where: { id: 'grp-yulduzcha' },
+    update: {
+      branchId: branchChilonzor.id,
+      deletedAt: null,
+      name: 'Yulduzcha guruhi',
+      ageRange: '4–5 yosh',
+      roomNumber: '102',
+      mainTeacherName: 'Madina Karimova',
+      capacity: 25,
+    },
+    create: {
+      id: 'grp-yulduzcha',
+      tenantId: demoTenant.id,
+      branchId: branchChilonzor.id,
+      name: 'Yulduzcha guruhi',
+      ageRange: '4–5 yosh',
+      roomNumber: '102',
+      mainTeacherName: 'Madina Karimova',
+      assistantTeacher: 'Dilafruz Sobirova',
+      capacity: 25,
+      colorTag: '#0284c7',
+    },
   });
-  const baseGroupId = firstGroup?.id || grpYulduz.id;
 
-  const extraChildrenCount = await prisma.child.count({
-    where: { tenantId: demoTenant.id, deletedAt: null },
+  // Remove 3rd demo group so demo kindergarten stays cleanly at 2 groups
+  await prisma.group.updateMany({
+    where: { id: 'grp-quyoshcha', tenantId: demoTenant.id, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
-  if (extraChildrenCount < 5) {
-    const parentExtra = await prisma.parent.upsert({
-      where: { id: 'par-dilbar' },
-      update: {},
+
+  const demoRoster = [
+    // Group 1: Kichkintoylar guruhi (5 children)
+    {
+      id: 'ch-temur',
+      groupId: grpKichkintoylar.id,
+      fullName: 'Aliyev Temur',
+      birthDate: new Date('2023-04-12'),
+      gender: 'male',
+      monthlyFee: BigInt(2800000),
+      allergies: 'Yong‘oq, Asal',
+      dislikedFoods: 'Sutli sho‘rva',
+      foodNote: 'Iliq choy ichadi',
+      medicalNotes: 'Qon guruhi: II (A) Rh+. Yong‘oq va asalga allergiyasi bor.',
+      parentId: 'par-shavkat',
+      parentName: 'Shavkat Rahimov',
+      parentPhone: '+998 90 777 88 99',
+      parentRelation: 'Otasi',
+      temp: 36.6,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: 'Kayfiyati a’lo, rasm chizish darsida faol qatnashdi',
+    },
+    {
+      id: 'ch-madina',
+      groupId: grpKichkintoylar.id,
+      fullName: 'Aliyeva Madina',
+      birthDate: new Date('2022-08-25'),
+      gender: 'female',
+      monthlyFee: BigInt(2800000),
+      allergies: 'Sut mahsulotlari',
+      dislikedFoods: 'Piyoz',
+      foodNote: 'Laktozasiz sut berilsin',
+      medicalNotes: 'Qon guruhi: I (0) Rh+. Laktozasiz sut berilsin.',
+      parentId: 'par-shavkat',
+      parentName: 'Shavkat Rahimov',
+      parentPhone: '+998 90 777 88 99',
+      parentRelation: 'Otasi',
+      temp: 36.5,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: 'Umumiy holati yaxshi',
+    },
+    {
+      id: 'ch-soliha',
+      groupId: grpKichkintoylar.id,
+      fullName: 'Tursunova Soliha',
+      birthDate: new Date('2023-02-05'),
+      gender: 'female',
+      monthlyFee: BigInt(2200000),
+      allergies: '',
+      dislikedFoods: 'Baliq',
+      foodNote: 'Porsiyasi yarim',
+      medicalNotes: 'Sog‘lom',
+      parentId: 'par-azizbek',
+      parentName: 'Azizbek Tursunov',
+      parentPhone: '+998 90 312 45 67',
+      parentRelation: 'Otasi',
+      temp: 36.6,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: 'Faol va quvnoq',
+    },
+    {
+      id: 'ch-sardor',
+      groupId: grpKichkintoylar.id,
+      fullName: 'Saidov Sardorbek',
+      birthDate: new Date('2023-01-19'),
+      gender: 'male',
+      monthlyFee: BigInt(2400000),
+      allergies: '',
+      dislikedFoods: '',
+      foodNote: 'Meva pyuresini yaxshi ko‘radi',
+      medicalNotes: 'Sog‘lom',
+      parentId: 'par-malika',
+      parentName: 'Malika Saidova',
+      parentPhone: '+998 93 210 88 12',
+      parentRelation: 'Onasi',
+      temp: 36.7,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: '',
+    },
+    {
+      id: 'ch-ezoza',
+      groupId: grpKichkintoylar.id,
+      fullName: 'Olimova Ezoza',
+      birthDate: new Date('2022-12-03'),
+      gender: 'female',
+      monthlyFee: BigInt(2300000),
+      allergies: 'Shokolad',
+      dislikedFoods: 'Karam',
+      foodNote: '',
+      medicalNotes: 'Shirinlik cheklansin',
+      parentId: 'par-javohir',
+      parentName: 'Javohir Olimov',
+      parentPhone: '+998 99 441 55 20',
+      parentRelation: 'Otasi',
+      temp: 36.6,
+      healthStatus: 'healthy',
+      attStatus: 'excused',
+      attPresent: false,
+      attNotes: 'Oilaviy sabab bilan bugun kelmadi',
+    },
+    // Group 2: Yulduzcha guruhi (5 children)
+    {
+      id: 'ch-amirbek',
+      groupId: grpYulduz.id,
+      fullName: 'Karimov Amirbek',
+      birthDate: new Date('2021-11-18'),
+      gender: 'male',
+      monthlyFee: BigInt(2500000),
+      allergies: 'Sitrus mevalar',
+      dislikedFoods: 'Sutli bo‘tqa',
+      foodNote: 'Iliq suv ichadi',
+      medicalNotes: 'Qon guruhi: III (B) Rh+',
+      parentId: 'par-dilbar',
+      parentName: 'Dilbar Karimova',
+      parentPhone: '+998 91 333 44 55',
+      parentRelation: 'Onasi',
+      temp: 37.4,
+      healthStatus: 'flu',
+      attStatus: 'late',
+      attPresent: true,
+      attNotes: 'Ertalabki tibbiy filtrda biroz harorat aniqlandi (kuzatuvda)',
+    },
+    {
+      id: 'ch-bilol',
+      groupId: grpYulduz.id,
+      fullName: 'Islomov Bilolbek',
+      birthDate: new Date('2022-01-22'),
+      gender: 'male',
+      monthlyFee: BigInt(2500000),
+      allergies: 'Tuxum oqi',
+      dislikedFoods: '',
+      foodNote: '',
+      medicalNotes: 'Tuxumli taomlar berilmasin',
+      parentId: 'par-nodira-isl',
+      parentName: 'Nodira Islomova',
+      parentPhone: '+998 90 544 19 28',
+      parentRelation: 'Onasi',
+      temp: 36.6,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: '',
+    },
+    {
+      id: 'ch-yasmina',
+      groupId: grpYulduz.id,
+      fullName: 'Raxmatova Yasmina',
+      birthDate: new Date('2021-06-14'),
+      gender: 'female',
+      monthlyFee: BigInt(2600000),
+      allergies: '',
+      dislikedFoods: 'Qovoq',
+      foodNote: 'Logoped mashg‘ulotiga qatnashadi',
+      medicalNotes: 'Sog‘lom',
+      parentId: 'par-kamola',
+      parentName: 'Kamola Raxmatova',
+      parentPhone: '+998 94 612 73 40',
+      parentRelation: 'Onasi',
+      temp: 36.5,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: 'She’r yodlash mashg‘ulotida faol',
+    },
+    {
+      id: 'ch-muslima',
+      groupId: grpYulduz.id,
+      fullName: 'Qodirova Muslima',
+      birthDate: new Date('2021-09-09'),
+      gender: 'female',
+      monthlyFee: BigInt(2500000),
+      allergies: '',
+      dislikedFoods: '',
+      foodNote: '',
+      medicalNotes: 'Sog‘lom',
+      parentId: 'par-anvar',
+      parentName: 'Anvar Qodirov',
+      parentPhone: '+998 97 715 30 60',
+      parentRelation: 'Otasi',
+      temp: 36.6,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: '',
+    },
+    {
+      id: 'ch-muhammadali',
+      groupId: grpYulduz.id,
+      fullName: 'Xasanov Muhammadali',
+      birthDate: new Date('2021-04-28'),
+      gender: 'male',
+      monthlyFee: BigInt(2600000),
+      allergies: 'Qulupnay',
+      dislikedFoods: 'Tvorog',
+      foodNote: 'Nonushtaga bo‘tqa yeydi',
+      medicalNotes: 'Sog‘lom',
+      parentId: 'par-umid',
+      parentName: 'Umid Xasanov',
+      parentPhone: '+998 95 822 14 90',
+      parentRelation: 'Otasi',
+      temp: 36.7,
+      healthStatus: 'healthy',
+      attStatus: 'present',
+      attPresent: true,
+      attNotes: '',
+    },
+  ];
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  for (const item of demoRoster) {
+    await prisma.parent.upsert({
+      where: { id: item.parentId },
+      update: { fullName: item.parentName, phone: item.parentPhone },
       create: {
-        id: 'par-dilbar',
+        id: item.parentId,
         tenantId: demoTenant.id,
-        fullName: 'Dilbar Karimova',
-        phone: '+998 91 333 44 55',
-        workplace: '16-sonli oilaviy poliklinika',
+        fullName: item.parentName,
+        phone: item.parentPhone,
       },
     });
 
-    const sampleChildren = [
-      {
-        id: 'ch-amirbek',
-        groupId: grpYulduz.id,
-        fullName: 'Karimov Amirbek',
-        birthDate: new Date('2021-11-18'),
-        gender: 'male',
-        monthlyFee: BigInt(2500000),
-        allergies: 'Sitrus mevalar',
-        dislikedFoods: 'Sutli bo‘tqa',
-        foodNote: 'Iliq suv ichadi',
-        medicalNotes: 'Qon guruhi: III (B) Rh+',
+    await prisma.child.upsert({
+      where: { id: item.id },
+      update: {
+        branchId: branchChilonzor.id,
+        groupId: item.groupId,
+        deletedAt: null,
+        status: 'active',
       },
-      {
-        id: 'ch-soliha',
-        groupId: baseGroupId,
-        fullName: 'Tursunova Soliha',
-        birthDate: new Date('2023-02-05'),
-        gender: 'female',
-        monthlyFee: BigInt(2200000),
-        allergies: '',
-        dislikedFoods: 'Baliq',
-        foodNote: 'Porsiyasi yarim',
-        medicalNotes: 'Sog‘lom',
+      create: {
+        id: item.id,
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        groupId: item.groupId,
+        fullName: item.fullName,
+        birthDate: item.birthDate,
+        gender: item.gender,
+        monthlyFee: item.monthlyFee,
+        allergies: item.allergies,
+        dislikedFoods: item.dislikedFoods,
+        foodNote: item.foodNote,
+        medicalNotes: item.medicalNotes,
+        status: 'active',
       },
-      {
-        id: 'ch-bilol',
-        groupId: grpYulduz.id,
-        fullName: 'Islomov Bilolbek',
-        birthDate: new Date('2022-01-22'),
-        gender: 'male',
-        monthlyFee: BigInt(2500000),
-        allergies: 'Tuxum oqi',
-        dislikedFoods: '',
-        foodNote: '',
-        medicalNotes: 'Tuxumli taomlar berilmasin',
-      },
-      {
-        id: 'ch-yasmina',
-        groupId: 'grp-quyoshcha',
-        fullName: 'Raxmatova Yasmina',
-        birthDate: new Date('2021-06-14'),
-        gender: 'female',
-        monthlyFee: BigInt(2600000),
-        allergies: '',
-        dislikedFoods: 'Qovoq',
-        foodNote: 'Logoped mashg‘ulotiga qatnashadi',
-        medicalNotes: 'Sog‘lom',
-      },
-    ];
-
-    for (const sc of sampleChildren) {
-      await prisma.child.upsert({
-        where: { id: sc.id },
-        update: {},
-        create: {
-          ...sc,
-          tenantId: demoTenant.id,
-          branchId: branchChilonzor.id,
-        },
-      });
-    }
+    });
 
     await prisma.childParent.upsert({
-      where: { childId_parentId: { childId: 'ch-amirbek', parentId: parentExtra.id } },
-      update: {},
+      where: { childId_parentId: { childId: item.id, parentId: item.parentId } },
+      update: { relationType: item.parentRelation, isPrimaryContact: true },
       create: {
-        childId: 'ch-amirbek',
-        parentId: parentExtra.id,
-        relationType: 'Onasi',
+        childId: item.id,
+        parentId: item.parentId,
+        relationType: item.parentRelation,
         isPrimaryContact: true,
       },
     });
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-    await prisma.attendance.upsert({
-      where: { childId_date: { childId: 'ch-amirbek', date: todayStr } },
-      update: {},
-      create: {
-        tenantId: demoTenant.id,
-        branchId: branchChilonzor.id,
-        groupId: grpYulduz.id,
-        childId: 'ch-amirbek',
-        date: todayStr,
-        isPresent: true,
-        status: 'late',
-        temperature: 37.4,
-        healthStatus: 'flu',
-        notes: 'Ertalabki tibbiy filtrda biroz harorat aniqlandi (kuzatuvda)',
-        checkedBy: 'Feruza Karimova (Hamshira)',
-      },
+    const existingAtt = await prisma.attendance.findUnique({
+      where: { childId_date: { childId: item.id, date: todayStr } },
     });
-    await prisma.attendance.upsert({
-      where: { childId_date: { childId: 'ch-soliha', date: todayStr } },
-      update: {},
-      create: {
-        tenantId: demoTenant.id,
-        branchId: branchChilonzor.id,
-        groupId: baseGroupId,
-        childId: 'ch-soliha',
-        date: todayStr,
-        isPresent: true,
-        status: 'present',
-        temperature: 36.6,
-        healthStatus: 'healthy',
-        notes: 'Faol va quvnoq',
-        checkedBy: 'Zilola Rahimova',
-      },
-    });
+    if (!existingAtt) {
+      await prisma.attendance.create({
+        data: {
+          tenantId: demoTenant.id,
+          branchId: branchChilonzor.id,
+          groupId: item.groupId,
+          childId: item.id,
+          date: todayStr,
+          isPresent: item.attPresent,
+          status: item.attStatus,
+          temperature: item.temp,
+          healthStatus: item.healthStatus,
+          notes: item.attNotes,
+          checkedBy: item.temp >= 37.2 ? 'Feruza Karimova (Hamshira)' : 'Zilola Rahimova',
+        },
+      });
+    } else {
+      await prisma.attendance.update({
+        where: { id: existingAtt.id },
+        data: { branchId: branchChilonzor.id, groupId: item.groupId },
+      });
+    }
   }
+
+  // Keep all tenant-demo operational tables unified on the active default branch
+  await prisma.$transaction([
+    prisma.user.updateMany({ where: { tenantId: demoTenant.id, deletedAt: null }, data: { branchId: branchChilonzor.id } }),
+    prisma.payment.updateMany({ where: { tenantId: demoTenant.id }, data: { branchId: branchChilonzor.id } }),
+    prisma.expense.updateMany({ where: { tenantId: demoTenant.id }, data: { branchId: branchChilonzor.id } }),
+    prisma.warehouseItem.updateMany({ where: { tenantId: demoTenant.id }, data: { branchId: branchChilonzor.id } }),
+    prisma.dailyMenu.updateMany({ where: { tenantId: demoTenant.id }, data: { branchId: branchChilonzor.id } }),
+  ]);
 
   const cardsCount = await prisma.paymentCard.count({
     where: { tenantId: demoTenant.id, deletedAt: null },

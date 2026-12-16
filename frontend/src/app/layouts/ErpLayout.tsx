@@ -64,6 +64,11 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
       branchesApi.getBranchState().then(({ branches: list, hasBranches: nextHas }) => {
         setBranches(list);
         setHasBranches(nextHas);
+        if (!nextHas || list.length === 0) {
+          setSelectedBranch('');
+          if (activeBranchId) setActiveBranchId('');
+          return;
+        }
         if (list[0]) {
           const branchToUse =
             activeBranchId && list.some((b) => b.id === activeBranchId)

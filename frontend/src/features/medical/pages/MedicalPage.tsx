@@ -11,6 +11,7 @@ import type {
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 const RECORD_TYPE_META: Record<MedicalRecordType, { label: string; variant: 'info' | 'success' | 'danger' }> = {
@@ -21,6 +22,7 @@ const RECORD_TYPE_META: Record<MedicalRecordType, { label: string; variant: 'inf
 
 export const MedicalPage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const [overview, setOverview] = useState<MedicalOverviewData | null>(null);
   const [menuAllergies, setMenuAllergies] = useState<MenuAllergyAlertItem[]>([]);
   const [activeTab, setActiveTab] = useState<'journal' | 'allergies' | 'menu'>('journal');
@@ -62,8 +64,9 @@ export const MedicalPage: React.FC = () => {
   }, [formChildId]);
 
   useEffect(() => {
+    setIsLoading(true);
     void loadData();
-  }, [loadData]);
+  }, [loadData, branchSync]);
 
   const handleOpenAddForChild = (childId: string, presetType: MedicalRecordType = 'checkup') => {
     setFormChildId(childId);

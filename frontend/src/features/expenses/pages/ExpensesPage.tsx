@@ -5,10 +5,12 @@ import { expensesApi } from '../api';
 import { ExpensesTable } from '../components/ExpensesTable';
 import { AddExpenseModal } from '../components/AddExpenseModal';
 import { Button } from '@/shared/ui/Button';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const ExpensesPage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [summary, setSummary] = useState<CashSummary | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -16,12 +18,21 @@ export const ExpensesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([expensesApi.getExpenses(), expensesApi.getCashSummary()]).then(([expList, summ]) => {
-      setExpenses(expList);
-      setSummary(summ);
-      setIsLoading(false);
-    });
-  }, []);
+    let active = true;
+    setIsLoading(true);
+    Promise.all([expensesApi.getExpenses(), expensesApi.getCashSummary()])
+      .then(([expList, summ]) => {
+        if (!active) return;
+        setExpenses(expList);
+        setSummary(summ);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [branchSync]);
 
   const filteredExpenses = useMemo(() => {
     if (selectedCategory === 'all') return expenses;

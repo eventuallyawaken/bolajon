@@ -7,10 +7,12 @@ import { EditGroupModal } from '../components/EditGroupModal';
 import { GroupCard } from '../components/GroupCard';
 import { Button } from '@/shared/ui/Button';
 import { useAuthStore, normalizeRole } from '@/shared/store/useAuthStore';
+import { useBranchSync } from '@/shared/hooks/useBranchSync';
 import { useT } from '@/shared/i18n';
 
 export const GroupsPage: React.FC = () => {
   const { t } = useT();
+  const branchSync = useBranchSync();
   const user = useAuthStore((s) => s.user);
   const canManageGroups = normalizeRole(user?.role) === 'director';
   const [groups, setGroups] = useState<KindergartenGroup[]>([]);
@@ -26,8 +28,9 @@ export const GroupsPage: React.FC = () => {
   };
 
   useEffect(() => {
+    setIsLoading(true);
     fetchGroups();
-  }, []);
+  }, [branchSync]);
 
   const handleCreateGroup = async (input: CreateGroupInput) => {
     try {

@@ -47,8 +47,9 @@ export const attendanceController = {
       const tenantId = req.tenantId!;
       const groupId = req.body.groupId as string;
       const date = (req.body.date as string) || new Date().toISOString().slice(0, 10);
+      const branchId = (req.body.branchId as string) || req.branchId;
 
-      const updated = await attendanceService.markAllPresent(tenantId, groupId, date);
+      const updated = await attendanceService.markAllPresent(tenantId, groupId, date, branchId);
       return res.status(200).json({
         success: true,
         message: 'Barcha bolalar "Keldi" deb belgilandi',

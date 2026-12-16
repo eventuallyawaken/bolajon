@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ForbiddenError, UnauthorizedError } from '../errors/AppError.js';
 import { prisma } from '../../config/db.js';
+import { resolveHasBranches } from '../../modules/branches/branchPolicy.js';
 
 export const requireTenant = async (req: Request, _res: Response, next: NextFunction) => {
   if (!req.user) {
@@ -21,11 +22,18 @@ export const requireTenant = async (req: Request, _res: Response, next: NextFunc
     throw new ForbiddenError('Bog‘cha (Tenant) ma’lumotlari topilmadi');
   }
 
-  // Check if tenant is active
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    select: { id: true, status: true, expiresAt: true },
-  });
+  // Check if tenant is active & inspect active branches
+  const [tenant, activeBranches] = await Promise.all([
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, status: true, expiresAt: true, features: true },
+    }),
+    prisma.branch.findMany({
+      where: { tenantId, deletedAt: null },
+      select: { id: true, name: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
 
   if (!tenant) {
     throw new ForbiddenError('Bog‘cha tizimda mavjud emas');
@@ -37,17 +45,27 @@ export const requireTenant = async (req: Request, _res: Response, next: NextFunc
 
   req.tenantId = tenant.id;
 
-  const headerBranch = req.headers['x-branch-id'] as string | undefined;
+  const activeBranchIds = new Set(activeBranches.map((b) => b.id));
+  if (req.branchId && !activeBranchIds.has(req.branchId)) {
+    req.branchId = undefined;
+  }
+
+  const hasBranches = resolveHasBranches(tenant.features, activeBranches);
+  const headerBranch = (req.headers['x-branch-id'] as string | undefined)?.trim();
   const userRole = String(req.user.role || '').toLowerCase().trim();
   const canSwitchBranch = ['director', 'direktor', 'accountant', 'hisobchi'].includes(userRole);
-  if (canSwitchBranch && headerBranch && headerBranch.trim()) {
-    const validBranch = await prisma.branch.findFirst({
-      where: { id: headerBranch.trim(), tenantId: tenant.id, deletedAt: null },
-      select: { id: true },
-    });
-    if (validBranch) {
-      req.branchId = validBranch.id;
+
+  if (!hasBranches && activeBranches.length <= 1) {
+    // Single-kindergarten mode: never hide records behind a stale or deleted branch ID
+    req.branchId = undefined;
+  } else if (canSwitchBranch) {
+    if (headerBranch && activeBranchIds.has(headerBranch)) {
+      req.branchId = headerBranch;
+    } else if (!req.branchId && activeBranches[0]) {
+      req.branchId = activeBranches[0].id;
     }
+  } else if (!req.branchId && activeBranches[0]) {
+    req.branchId = activeBranches[0].id;
   }
 
   next();

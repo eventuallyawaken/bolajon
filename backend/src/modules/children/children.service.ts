@@ -3,6 +3,7 @@ import { BadRequestError, NotFoundError } from '../../common/errors/AppError.js'
 import { hashPassword } from '../../common/utils/password.js';
 import { buildPhoneVariants, formatUzPhoneSpaced } from '../../common/utils/phone.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { resolveDefaultBranchId } from '../branches/branches.service.js';
 
 export const childrenService = {
   async getChildren(tenantId: string, branchId?: string, groupId?: string, search?: string) {
@@ -133,8 +134,7 @@ export const childrenService = {
 
     if (!group) {
       // If group doesn't exist yet, auto-create a default group
-      const targetBranch = branchId || (await prisma.branch.findFirst({ where: { tenantId } }))?.id;
-      if (!targetBranch) throw new NotFoundError('Filial aniqlanmadi');
+      const targetBranch = await resolveDefaultBranchId(tenantId, branchId);
       group = await prisma.group.create({
         data: {
           tenantId,
@@ -148,7 +148,7 @@ export const childrenService = {
       });
     }
 
-    const finalBranchId = branchId || group.branchId;
+    const finalBranchId = await resolveDefaultBranchId(tenantId, branchId || group.branchId);
     const finalGroupId = group.id;
     const rawParentUsername = (input.parentUsername ?? input.parentLogin ?? '').trim().toLowerCase().replace(/^@/, '');
     const normalizedParentUsername = rawParentUsername || undefined;
