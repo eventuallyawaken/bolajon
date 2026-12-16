@@ -527,6 +527,8 @@ model PickupAuthorization {
   expectedTime      String?   @map("expected_time")
   notes             String?
   status            String    @default("active") // active | picked_up | cancelled
+  handoverPhotoUrl  String?   @map("handover_photo_url")
+  handoverNotes     String?   @map("handover_notes")
   confirmedByUserId String?   @map("confirmed_by_user_id")
   confirmedByName   String?   @map("confirmed_by_name")
   pickedUpAt        DateTime? @map("picked_up_at")

@@ -16,6 +16,7 @@ import { DashboardPage } from './features/dashboard/pages/DashboardPage';
 import { ChildrenPage } from './features/children/pages/ChildrenPage';
 import { GroupsPage } from './features/groups/pages/GroupsPage';
 import { AttendancePage } from './features/attendance/pages/AttendancePage';
+import { HandoverPage } from './features/handover/pages/HandoverPage';
 import { MedicalPage } from './features/medical/pages/MedicalPage';
 import { PaymentsPage } from './features/payments/pages/PaymentsPage';
 import { ExpensesPage } from './features/expenses/pages/ExpensesPage';
@@ -139,13 +140,25 @@ export function App() {
           }
         />
 
-        {/* Davomat va Ertalabki tibbiy filtr */}
+        {/* Davomat */}
         <Route
           path="/attendance"
           element={
             <ProtectedRoute allowedRoles={['director', 'teacher', 'nurse', 'guard']}>
               <ErpLayout>
                 <AttendancePage />
+              </ErpLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Bolani topshirish paneli */}
+        <Route
+          path="/handover"
+          element={
+            <ProtectedRoute allowedRoles={['director', 'teacher']}>
+              <ErpLayout>
+                <HandoverPage />
               </ErpLayout>
             </ProtectedRoute>
           }

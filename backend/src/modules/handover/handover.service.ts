@@ -1,0 +1,233 @@
+import { prisma } from '../../config/db.js';
+import { BadRequestError, NotFoundError } from '../../common/errors/AppError.js';
+import { notificationsService } from '../notifications/notifications.service.js';
+import { getTashkentNow } from '../telegram/telegram.formatters.js';
+
+function makeInitials(fullName: string): string {
+  const parts = fullName.split(' ').filter(Boolean).slice(0, 2);
+  return parts.length > 0 ? parts.map((w) => w[0].toUpperCase()).join('') : 'TB';
+}
+
+function serializePickupRecord(p: {
+  id: string;
+  childId: string;
+  createdByUserId: string | null;
+  personName: string;
+  relation: string;
+  phone: string;
+  passportInfo: string | null;
+  photoUrl: string | null;
+  handoverPhotoUrl: string | null;
+  handoverNotes: string | null;
+  pickupDate: string;
+  expectedTime: string | null;
+  notes: string | null;
+  status: string;
+  confirmedByName: string | null;
+  pickedUpAt: Date | null;
+  createdAt: Date;
+}) {
+  return {
+    id: p.id,
+    childId: p.childId,
+    hasParentNotice: Boolean(p.createdByUserId),
+    personName: p.personName,
+    relation: p.relation,
+    phone: p.phone,
+    passportInfo: p.passportInfo || '',
+    parentPhotoUrl: p.photoUrl || '',
+    handoverPhotoUrl: p.handoverPhotoUrl || '',
+    pickupDate: p.pickupDate,
+    expectedTime: p.expectedTime || '',
+    parentNotes: p.notes || '',
+    handoverNotes: p.handoverNotes || '',
+    status: p.status,
+    confirmedByName: p.confirmedByName || '',
+    pickedUpAt: p.pickedUpAt ? p.pickedUpAt.toISOString() : undefined,
+    createdAt: p.createdAt.toISOString(),
+  };
+}
+
+export const handoverService = {
+  async getHandoverQueue(
+    tenantId: string,
+    opts: { groupId?: string; date?: string; branchId?: string }
+  ) {
+    const targetDate = opts.date || getTashkentNow().dateStr;
+    const isAllGroups = !opts.groupId || opts.groupId === 'all';
+
+    const children = await prisma.child.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        ...(!isAllGroups ? { groupId: opts.groupId } : {}),
+        ...(opts.branchId ? { branchId: opts.branchId } : {}),
+      },
+      include: {
+        group: { select: { id: true, name: true } },
+        parents: {
+          include: { parent: { select: { id: true, fullName: true, phone: true } } },
+        },
+        attendances: {
+          where: { date: targetDate },
+          take: 1,
+          select: { isPresent: true, status: true, notes: true },
+        },
+        pickupAuthorizations: {
+          where: {
+            pickupDate: targetDate,
+            status: { not: 'cancelled' },
+          },
+          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        },
+      },
+      orderBy: [{ group: { name: 'asc' } }, { fullName: 'asc' }],
+    });
+
+    return children.map((child) => {
+      const primaryParent = child.parents[0]?.parent;
+      const att = child.attendances[0];
+      const serialized = child.pickupAuthorizations.map(serializePickupRecord);
+      const pendingNotices = serialized.filter((p) => p.status === 'active');
+      const completedHandovers = serialized.filter((p) => p.status === 'picked_up');
+
+      let handoverStatus: 'has_notice' | 'picked_up' | 'waiting' = 'waiting';
+      if (pendingNotices.length > 0) {
+        handoverStatus = 'has_notice';
+      } else if (completedHandovers.length > 0) {
+        handoverStatus = 'picked_up';
+      }
+
+      return {
+        childId: child.id,
+        childName: child.fullName,
+        initials: makeInitials(child.fullName),
+        groupId: child.group?.id || '',
+        groupName: child.group?.name || 'Guruhsiz',
+        primaryParentName: primaryParent?.fullName || 'Ota-ona',
+        primaryParentPhone: primaryParent?.phone || '',
+        isPresentToday: att ? att.isPresent : true,
+        morningNote: att?.notes || '',
+        handoverStatus,
+        pendingNotices,
+        completedHandovers,
+      };
+    });
+  },
+
+  async completeHandover(
+    tenantId: string,
+    actorUserId: string,
+    actorName: string,
+    input: {
+      childId: string;
+      pickupId?: string;
+      date?: string;
+      personName: string;
+      relation: string;
+      phone?: string;
+      handoverPhotoUrl?: string;
+      handoverNotes?: string;
+    }
+  ) {
+    const child = await prisma.child.findFirst({
+      where: { id: input.childId, tenantId, deletedAt: null },
+      select: { id: true, fullName: true },
+    });
+    if (!child) {
+      throw new NotFoundError('Tarbiyalanuvchi topilmadi');
+    }
+
+    const { dateStr, timeStr } = getTashkentNow();
+    const pickupDate = input.date || dateStr;
+    const now = new Date();
+    const cleanedPhoto = input.handoverPhotoUrl?.trim() || null;
+    const cleanedNote = input.handoverNotes?.trim() || null;
+
+    let savedRecord;
+
+    if (input.pickupId) {
+      const existing = await prisma.pickupAuthorization.findFirst({
+        where: { id: input.pickupId, tenantId, childId: child.id },
+      });
+      if (!existing) {
+        throw new NotFoundError('Olib ketish eslatmasi topilmadi');
+      }
+      if (existing.status === 'cancelled') {
+        throw new BadRequestError('Bu olib ketish eslatmasi ota-ona tomonidan bekor qilingan');
+      }
+
+      savedRecord = await prisma.pickupAuthorization.update({
+        where: { id: existing.id },
+        data: {
+          personName: input.personName.trim() || existing.personName,
+          relation: input.relation.trim() || existing.relation,
+          phone: input.phone?.trim() || existing.phone,
+          handoverPhotoUrl: cleanedPhoto ?? existing.handoverPhotoUrl,
+          handoverNotes: cleanedNote ?? existing.handoverNotes,
+          status: 'picked_up',
+          confirmedByUserId: actorUserId,
+          confirmedByName: actorName,
+          pickedUpAt: now,
+        },
+      });
+    } else {
+      savedRecord = await prisma.pickupAuthorization.create({
+        data: {
+          tenantId,
+          childId: child.id,
+          createdByUserId: null,
+          personName: input.personName.trim(),
+          relation: input.relation.trim() || 'Ota-onasi',
+          phone: input.phone?.trim() || '',
+          pickupDate,
+          handoverPhotoUrl: cleanedPhoto,
+          handoverNotes: cleanedNote,
+          status: 'picked_up',
+          confirmedByUserId: actorUserId,
+          confirmedByName: actorName,
+          pickedUpAt: now,
+        },
+      });
+    }
+
+    const noteLine = cleanedNote ? ` Izoh: ${cleanedNote}.` : '';
+    const phonePart = savedRecord.phone ? `, tel: ${savedRecord.phone}` : '';
+
+    await notificationsService.notifyChildParents(tenantId, child.id, {
+      title: `Bola topshirildi: ${child.fullName}`,
+      message: `${child.fullName} soat ${timeStr} da ${savedRecord.personName} (${savedRecord.relation}${phonePart}) ga topshirildi.${noteLine} Topshirdi: ${actorName}.`,
+      type: 'success',
+      link: '/parent',
+      category: 'attendance',
+      photoUrl: savedRecord.handoverPhotoUrl || savedRecord.photoUrl || undefined,
+    });
+
+    return serializePickupRecord(savedRecord);
+  },
+
+  async updateHandoverNote(
+    tenantId: string,
+    pickupId: string,
+    input: { handoverNotes?: string; handoverPhotoUrl?: string }
+  ) {
+    const existing = await prisma.pickupAuthorization.findFirst({
+      where: { id: pickupId, tenantId },
+    });
+    if (!existing) {
+      throw new NotFoundError('Topshirish yozuvi topilmadi');
+    }
+
+    const updated = await prisma.pickupAuthorization.update({
+      where: { id: existing.id },
+      data: {
+        handoverNotes: input.handoverNotes?.trim() || null,
+        ...(input.handoverPhotoUrl !== undefined
+          ? { handoverPhotoUrl: input.handoverPhotoUrl.trim() || null }
+          : {}),
+      },
+    });
+
+    return serializePickupRecord(updated);
+  },
+};

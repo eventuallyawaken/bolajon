@@ -25,6 +25,7 @@ import parentRoutes from './modules/parent/parent.routes.js';
 import medicalRoutes from './modules/medical/medical.routes.js';
 import telegramRoutes from './modules/telegram/telegram.routes.js';
 import camerasRoutes from './modules/cameras/cameras.routes.js';
+import handoverRoutes from './modules/handover/handover.routes.js';
 
 export const createApp = (): Application => {
   const app = express();
@@ -34,8 +35,8 @@ export const createApp = (): Application => {
   app.use(helmet());
   app.use(cors(corsOptions));
   app.use(cookieParser());
-  app.use(express.json({ limit: '2mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+  app.use(express.json({ limit: '5mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
   // Mount API modules for both /api and /api/v1
   const mountRoutes = (prefix: string) => {
@@ -64,6 +65,7 @@ export const createApp = (): Application => {
     app.use(`${prefix}/medical`, medicalRoutes);
     app.use(`${prefix}/telegram`, telegramRoutes);
     app.use(`${prefix}/cameras`, camerasRoutes);
+    app.use(`${prefix}/handover`, handoverRoutes);
   };
 
   mountRoutes('/api');

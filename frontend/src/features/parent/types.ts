@@ -187,9 +187,11 @@ export interface PickupAuthorizationRecord {
   phone: string;
   passportInfo: string;
   photoUrl: string;
+  handoverPhotoUrl?: string;
   pickupDate: string;
   expectedTime: string;
   notes: string;
+  handoverNotes?: string;
   status: 'active' | 'picked_up' | 'cancelled' | string;
   confirmedByName?: string;
   pickedUpAt?: string;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import type { AttendanceRecord, StaffPickupRecord } from '../types';
 import { attendanceApi } from '../api';
@@ -19,7 +20,6 @@ export const AttendancePage: React.FC = () => {
   const [selectedGroupId, setSelectedGroupId] = useState('all');
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [pickups, setPickups] = useState<StaffPickupRecord[]>([]);
-  const [confirmingPickupId, setConfirmingPickupId] = useState<string | null>(null);
   const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [isLoading, setIsLoading] = useState(true);
   const [isRecordsLoading, setIsRecordsLoading] = useState(false);
@@ -154,24 +154,10 @@ export const AttendancePage: React.FC = () => {
     }
   };
 
-  const handleConfirmPickup = async (pickup: StaffPickupRecord) => {
-    try {
-      setConfirmingPickupId(pickup.id);
-      const res = await attendanceApi.confirmPickup(pickup.id);
-      setPickups((prev) =>
-        prev.map((p) =>
-          p.id === pickup.id
-            ? { ...p, status: 'picked_up', confirmedByName: res.confirmedByName, pickedUpAt: res.pickedUpAt }
-            : p
-        )
-      );
-      toast.success(`"${pickup.childName}" ${pickup.personName}ga topshirildi (Ota-onaga xabar yuborildi)!`);
-    } catch {
-      toast.error('Topshirishni tasdiqlashda xatolik yuz berdi');
-    } finally {
-      setConfirmingPickupId(null);
-    }
-  };
+  const pendingPickupCount = useMemo(
+    () => pickups.filter((p) => p.status === 'active').length,
+    [pickups]
+  );
 
   if (isLoading) {
     return (
@@ -268,106 +254,27 @@ export const AttendancePage: React.FC = () => {
       {/* Summary Strip */}
       <AttendanceSummaryStrip summary={summary} />
 
-      {/* Today's Pickup Authorizations */}
-      {pickups.length > 0 && (
+      {/* Handover Panel Quick Link (when active pickup notices exist) */}
+      {pendingPickupCount > 0 && (
         <div
           className="card"
           style={{
-            padding: 16,
-            border: '1.5px solid #bae6fd',
-            background: 'rgba(14, 165, 233, 0.04)',
+            padding: '12px 16px',
+            border: '1px solid #bae6fd',
+            background: 'rgba(14, 165, 233, 0.05)',
             display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>
-              🚗 {t('pickup.teacherPanelTitle')} ({pickups.length})
-            </strong>
-            <span className="text-muted" style={{ fontSize: 12 }}>
-              {t('pickup.teacherPanelHint')}
-            </span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
-            {pickups.map((p) => {
-              const isDone = p.status === 'picked_up';
-              return (
-                <div
-                  key={p.id}
-                  style={{
-                    padding: 12,
-                    borderRadius: 10,
-                    background: 'var(--bg-surface)',
-                    border: `1px solid ${isDone ? '#bbf7d0' : 'var(--border-light)'}`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {p.photoUrl ? (
-                      <img
-                        src={p.photoUrl}
-                        alt={p.personName}
-                        style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 8,
-                          background: 'var(--brand-soft)',
-                          color: 'var(--brand-primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 18,
-                          flexShrink: 0,
-                        }}
-                      >
-                        🚗
-                      </div>
-                    )}
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-primary)' }}>
-                        {p.childName}
-                      </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                        {p.personName} ({p.relation}) • <span className="tabular-nums">{p.phone}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {p.expectedTime && <span>🕒 {p.expectedTime}</span>}
-                    {p.passportInfo && <span>🪪 {p.passportInfo}</span>}
-                    {p.notes && <span>📝 {p.notes}</span>}
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
-                    {isDone ? (
-                      <span style={{ fontSize: 12, fontWeight: 700, color: '#15803d' }}>
-                        ✅ {t('pickup.statusPickedUp')} {p.pickedUpAt ? `(${p.pickedUpAt.slice(11, 16)})` : ''}
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        disabled={confirmingPickupId === p.id}
-                        onClick={() => void handleConfirmPickup(p)}
-                      >
-                        {confirmingPickupId === p.id ? t('common.loading') : `✅ ${t('pickup.confirmHandoverBtn')}`}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+            🚗 Bugun ota-onalardan <strong>{pendingPickupCount} ta</strong> olib ketish eslatmasi kelgan.
+          </span>
+          <Link to="/handover" className="btn btn-primary btn-sm">
+            Bolani topshirish paneliga o‘tish →
+          </Link>
         </div>
       )}
 

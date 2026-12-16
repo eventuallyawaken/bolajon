@@ -125,6 +125,33 @@ export const ParentPickupsCard: React.FC<ParentPickupsCardProps> = ({
                   </div>
                 )}
 
+                {isPickedUp && (p.handoverPhotoUrl || p.handoverNotes) && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 10,
+                      alignItems: 'center',
+                      padding: 8,
+                      borderRadius: 8,
+                      background: 'var(--bg-surface)',
+                      border: '1px solid #bbf7d0',
+                    }}
+                  >
+                    {p.handoverPhotoUrl && (
+                      <img
+                        src={p.handoverPhotoUrl}
+                        alt="Topshirish fotosi"
+                        style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    )}
+                    {p.handoverNotes && (
+                      <div style={{ fontSize: 12, color: 'var(--text-primary)' }}>
+                        <strong>Tarbiyachi izohi:</strong> {p.handoverNotes}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {!isPickedUp && (
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <button

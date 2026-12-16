@@ -697,9 +697,11 @@ export const parentService = {
       phone: p.phone,
       passportInfo: p.passportInfo || '',
       photoUrl: p.photoUrl || '',
+      handoverPhotoUrl: p.handoverPhotoUrl || '',
       pickupDate: p.pickupDate,
       expectedTime: p.expectedTime || '',
       notes: p.notes || '',
+      handoverNotes: p.handoverNotes || '',
       status: p.status,
       confirmedByName: p.confirmedByName || '',
       pickedUpAt: p.pickedUpAt ? p.pickedUpAt.toISOString() : undefined,
@@ -764,7 +766,7 @@ export const parentService = {
         targetRole,
         childId: child.id,
         category: 'attendance',
-        link: '/attendance',
+        link: '/handover',
         photoUrl: created.photoUrl || undefined,
       });
     }
@@ -777,9 +779,11 @@ export const parentService = {
       phone: created.phone,
       passportInfo: created.passportInfo || '',
       photoUrl: created.photoUrl || '',
+      handoverPhotoUrl: created.handoverPhotoUrl || '',
       pickupDate: created.pickupDate,
       expectedTime: created.expectedTime || '',
       notes: created.notes || '',
+      handoverNotes: created.handoverNotes || '',
       status: created.status,
       createdAt: created.createdAt.toISOString(),
     };

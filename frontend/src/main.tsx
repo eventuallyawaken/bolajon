@@ -9,6 +9,7 @@ import '@/styles/components.css';
 import '@/styles/pages/superadmin.css';
 import '@/styles/pages/dashboard.css';
 import '@/styles/pages/attendance.css';
+import '@/styles/pages/handover.css';
 import '@/styles/pages/finance.css';
 import '@/styles/pages/child-profile.css';
 import '@/styles/mobile.css';

@@ -104,6 +104,7 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
       case '/children': return t('title.children');
       case '/groups': return t('title.groups');
       case '/attendance': return t('title.attendance');
+      case '/handover': return t('title.handover');
       case '/medical': return t('title.medical');
       case '/payments': return t('title.payments');
       case '/expenses': return t('title.expenses');
@@ -137,6 +138,7 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
         { to: '/children', label: t('nav.children'), roles: ['director', 'teacher', 'nurse', 'accountant', 'chef'] },
         { to: '/groups', label: t('nav.groups'), roles: ['director', 'teacher'] },
         { to: '/attendance', label: t('nav.attendance'), roles: ['director', 'teacher', 'nurse', 'guard'] },
+        { to: '/handover', label: t('nav.handover'), roles: ['director', 'teacher'] },
         { to: '/medical', label: t('nav.medical'), roles: ['director', 'nurse'] },
       ],
     },
