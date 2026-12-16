@@ -45,5 +45,5 @@ export interface AttendanceGroupSummary {
   total: number;
   present: number;
   absent: number;
-  healthChecked: number;
+  noted: number;
 }

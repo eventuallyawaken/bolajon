@@ -40,9 +40,9 @@ export const AttendanceSummaryStrip: React.FC<AttendanceSummaryStripProps> = ({ 
         <span className="att-stat-dot" style={{ background: '#0284c7' }}></span>
         <div className="att-stat-info">
           <span className="att-stat-count tabular-nums" style={{ color: '#0284c7' }}>
-            {summary.healthChecked}
+            {summary.noted}
           </span>
-          <span className="att-stat-title">Ertalabki filtrdan o‘tgan</span>
+          <span className="att-stat-title">Ertalabki izoh yozilgan</span>
         </div>
       </div>
     </section>

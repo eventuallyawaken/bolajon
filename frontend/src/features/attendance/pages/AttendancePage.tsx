@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { toast } from 'react-toastify';
-import type { AttendanceRecord, HealthStatus, StaffPickupRecord } from '../types';
+import type { AttendanceRecord, StaffPickupRecord } from '../types';
 import { attendanceApi } from '../api';
 import { groupsApi } from '@/features/groups/api';
 import type { KindergartenGroup } from '@/features/groups/types';
@@ -86,8 +86,8 @@ export const AttendancePage: React.FC = () => {
     const total = records.length;
     const present = records.filter((r) => r.isPresent).length;
     const absent = total - present;
-    const healthChecked = records.filter((r) => r.temperature > 0).length;
-    return { total, present, absent, healthChecked };
+    const noted = records.filter((r) => Boolean(r.notes && r.notes.trim())).length;
+    return { total, present, absent, noted };
   }, [records]);
 
   const handleTogglePresence = (id: string, isPresent: boolean) => {
@@ -95,7 +95,7 @@ export const AttendancePage: React.FC = () => {
       prev.map((r) => {
         if (r.id !== id) return r;
         if (isPresent) return { ...r, isPresent: true, status: 'present' };
-        const autoExcused = r.healthStatus !== 'healthy' || r.status === 'excused';
+        const autoExcused = r.status === 'excused';
         return { ...r, isPresent: false, status: autoExcused ? 'excused' : 'absent' };
       })
     );
@@ -106,14 +106,6 @@ export const AttendancePage: React.FC = () => {
     status: 'present' | 'absent' | 'late' | 'excused'
   ) => {
     setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
-  };
-
-  const handleUpdateTemperature = (id: string, temp: number) => {
-    setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, temperature: temp } : r)));
-  };
-
-  const handleUpdateHealthStatus = (id: string, healthStatus: HealthStatus) => {
-    setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, healthStatus } : r)));
   };
 
   const handleUpdateNotes = (id: string, notes: string) => {
@@ -265,7 +257,7 @@ export const AttendancePage: React.FC = () => {
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
           </svg>
           <span>
-            <strong>Ertalabki tibbiy nazorat va Ombor integratsiyasi:</strong> Harorati 37.2°C dan yuqori bolalar ota-onaga va hamshiraga xabar qilinadi. Davomat saqlanganda kelgan bolalar soniga qarab kunlik taomnoma ombordan avtomatik ayriladi.
+            <strong>Davomat va Ombor integratsiyasi:</strong> Bolalarning keldi/kelmadi holati hamda ertalabki izohlari ota-onalarga yuboriladi. Davomat saqlanganda kelgan bolalar soniga qarab kunlik taomnoma ombordan avtomatik ayriladi.
           </span>
         </div>
         <span className="text-muted" style={{ fontSize: 11.5, fontWeight: 600 }}>
@@ -393,8 +385,6 @@ export const AttendancePage: React.FC = () => {
           records={records}
           onTogglePresence={handleTogglePresence}
           onUpdateStatus={handleUpdateStatus}
-          onUpdateTemperature={handleUpdateTemperature}
-          onUpdateHealthStatus={handleUpdateHealthStatus}
           onUpdateNotes={handleUpdateNotes}
         />
       )}

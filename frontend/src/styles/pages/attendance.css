@@ -163,15 +163,16 @@
 }
 
 .att-note-cell {
-  width: 180px;
+  min-width: 240px;
+  width: 320px;
 }
 
 .att-note-input {
   width: 100%;
-  padding: 6px 10px;
+  padding: 7px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
   font-size: var(--text-xs);
   transition: all var(--transition-fast);
 }

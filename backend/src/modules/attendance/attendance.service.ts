@@ -268,7 +268,7 @@ export const attendanceService = {
         });
       } else if (!rec.isPresent || hasNotes) {
         await notificationsService.notifyChildParents(tenantId, rec.childId, {
-          title: !rec.isPresent ? `Davomat xabari: ${childName} kelmadi` : `Kunlik izoh: ${childName}`,
+          title: !rec.isPresent ? `Davomat xabari: ${childName} kelmadi` : `Ertalabki izoh: ${childName}`,
           message: !rec.isPresent
             ? `${input.date} sanasida ${childName} bog‘chaga kelmadi deb belgilandi.${hasNotes ? ` Izoh: ${rec.notes}` : ''}`
             : `${input.date} (${checkedByName || 'Tarbiyachi'}): ${rec.notes}`,
@@ -279,7 +279,7 @@ export const attendanceService = {
       } else if (rec.isPresent && (!prev || !prev.isPresent) && arrivalAlertsEnabled) {
         await notificationsService.notifyChildParents(tenantId, rec.childId, {
           title: `Keldi xabari: ${childName}`,
-          message: `${input.date} soat ${timeStr} da ${childName} bog‘chaga keldi. Ertalabki harorat: ${rec.temperature}°C (Sog‘lom).`,
+          message: `${input.date} soat ${timeStr} da ${childName} bog‘chaga keldi.`,
           type: 'success',
           link: '/parent/attendance',
           category: 'attendance',

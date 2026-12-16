@@ -1,13 +1,11 @@
 import React from 'react';
-import type { AttendanceRecord, HealthStatus } from '../types';
+import type { AttendanceRecord } from '../types';
 import { AttendanceToggle } from './AttendanceToggle';
 
 interface AttendanceTableProps {
   records: AttendanceRecord[];
   onTogglePresence: (id: string, isPresent: boolean) => void;
   onUpdateStatus?: (id: string, status: 'present' | 'absent' | 'late' | 'excused') => void;
-  onUpdateTemperature: (id: string, temp: number) => void;
-  onUpdateHealthStatus: (id: string, status: HealthStatus) => void;
   onUpdateNotes: (id: string, notes: string) => void;
 }
 
@@ -15,8 +13,6 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
   records,
   onTogglePresence,
   onUpdateStatus,
-  onUpdateTemperature,
-  onUpdateHealthStatus,
   onUpdateNotes,
 }) => {
   return (
@@ -28,9 +24,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
               <th style={{ width: 48, textAlign: 'center' }}>№</th>
               <th>Tarbiyalanuvchi</th>
               <th>Davomat (Keldi / Kelmadi)</th>
-              <th>Ertalabki harorat (°C)</th>
-              <th>Salomatlik holati</th>
-              <th>Kunlik izoh</th>
+              <th>Ertalabki izoh</th>
             </tr>
           </thead>
           <tbody>
@@ -143,49 +137,12 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   </div>
                 </td>
 
-                {/* Harorat */}
-                <td>
-                  <div className="med-filter-cell">
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="35"
-                      max="41"
-                      className={`med-temp-input ${r.temperature > 37.2 ? 'fever' : ''}`}
-                      value={r.temperature}
-                      onChange={(e) => onUpdateTemperature(r.id, parseFloat(e.target.value) || 36.6)}
-                      title={r.temperature > 37.2 ? 'Yuqori harorat (isitma)' : 'Normal harorat'}
-                    />
-                    <span className="text-muted" style={{ fontSize: 12 }}>°C</span>
-                  </div>
-                </td>
-
-                {/* Salomatlik holati */}
-                <td>
-                  <select
-                    className="med-status-select"
-                    value={r.healthStatus}
-                    onChange={(e) => onUpdateHealthStatus(r.id, e.target.value as HealthStatus)}
-                    style={{
-                      borderColor: r.healthStatus === 'fever' ? '#fca5a5' : r.healthStatus === 'cold' ? '#fed7aa' : 'var(--border-light)',
-                      background: r.healthStatus === 'fever' ? '#fef2f2' : r.healthStatus === 'cold' ? '#fffbeb' : 'var(--bg-surface)',
-                    }}
-                  >
-                    <option value="healthy">Sog‘lom</option>
-                    <option value="cold">Shamollash alomati</option>
-                    <option value="flu">Shamollash / Gripp</option>
-                    <option value="fever">Isitmasi bor</option>
-                    <option value="quarantine">Karantin / Izolyatsiya</option>
-                    <option value="complaint">Boshqa shikoyat</option>
-                  </select>
-                </td>
-
-                {/* Izoh */}
+                {/* Ertalabki izoh */}
                 <td className="att-note-cell">
                   <input
                     type="text"
                     className="att-note-input"
-                    placeholder="Izoh yozing..."
+                    placeholder="Ertalabki izoh yozing..."
                     value={r.notes}
                     onChange={(e) => onUpdateNotes(r.id, e.target.value)}
                   />
