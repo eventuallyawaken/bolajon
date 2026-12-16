@@ -27,6 +27,31 @@ export const authController = {
     }
   },
 
+  async demoLogin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await authService.demoLogin(req.body);
+
+      res.cookie('refreshToken', result.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 24 * 60 * 60 * 1000,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Demo hisobga muvaffaqiyatli kirildi',
+        data: {
+          user: result.user,
+          accessToken: result.accessToken,
+          refreshToken: result.refreshToken,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async refresh(req: Request, res: Response, next: NextFunction) {
     try {
       const token = req.cookies?.refreshToken || req.body?.refreshToken;
@@ -44,7 +69,9 @@ export const authController = {
   async logout(req: Request, res: Response, next: NextFunction) {
     try {
       const token = req.cookies?.refreshToken || req.body?.refreshToken;
-      await authService.logout(token);
+      const authHeader = req.headers.authorization;
+      const accessToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+      await authService.logout(token, accessToken);
       res.clearCookie('refreshToken');
 
       return res.status(200).json({

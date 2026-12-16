@@ -10,6 +10,7 @@ async function ensureUser(params: {
   roleId: string;
   fullName: string;
   phone: string;
+  username?: string;
   email?: string;
   passwordHash: string;
   salaryAmount?: bigint;
@@ -17,7 +18,15 @@ async function ensureUser(params: {
   const existing = await prisma.user.findFirst({
     where: { OR: [{ id: params.id }, { phone: params.phone }] },
   });
-  if (existing) return existing;
+  if (existing) {
+    if (params.username && !existing.username) {
+      return prisma.user.update({
+        where: { id: existing.id },
+        data: { username: params.username, email: existing.email || params.email },
+      });
+    }
+    return existing;
+  }
 
   return prisma.user.create({
     data: {
@@ -27,6 +36,7 @@ async function ensureUser(params: {
       roleId: params.roleId,
       fullName: params.fullName,
       phone: params.phone,
+      username: params.username,
       email: params.email,
       passwordHash: params.passwordHash,
       salaryAmount: params.salaryAmount ?? BigInt(0),
@@ -91,6 +101,8 @@ async function main() {
     { id: 'role-teacher', slug: 'teacher', name: 'Tarbiyachi', description: 'Guruh va davomat mas’uli' },
     { id: 'role-accountant', slug: 'accountant', name: 'Hisobchi', description: 'Moliya, to‘lovlar, xarajatlar va ombor' },
     { id: 'role-nurse', slug: 'nurse', name: 'Hamshira', description: 'Ertalabki tibbiy filtr va bolalar salomatligi' },
+    { id: 'role-chef', slug: 'chef', name: 'Bosh oshpaz', description: 'Kunlik menyu va oshxona ombori nazorati' },
+    { id: 'role-guard', slug: 'guard', name: 'Qo‘riqchi', description: 'Darvoza va bolani olib ketish nazorati' },
     { id: 'role-parent', slug: 'parent', name: 'Ota-ona', description: 'Ota-ona mobil ilova foydalanuvchisi' },
   ];
 
@@ -168,6 +180,7 @@ async function main() {
     roleId: rolesMap.director.id,
     fullName: 'Dilnoza Murodova',
     phone: '+998 90 123 45 66',
+    username: 'direktor',
     email: 'director@bolajon-ziyo.uz',
     passwordHash,
     salaryAmount: BigInt(8500000),
@@ -180,6 +193,8 @@ async function main() {
     roleId: rolesMap.teacher.id,
     fullName: 'Zilola Rahimova',
     phone: '+998 90 234 11 22',
+    username: 'tarbiyachi',
+    email: 'teacher@bolajon-ziyo.uz',
     passwordHash,
     salaryAmount: BigInt(4500000),
   });
@@ -191,6 +206,8 @@ async function main() {
     roleId: rolesMap.accountant.id,
     fullName: 'Nodira Aliyeva',
     phone: '+998 93 456 33 44',
+    username: 'hisobchi',
+    email: 'accountant@bolajon-ziyo.uz',
     passwordHash,
     salaryAmount: BigInt(6000000),
   });
@@ -202,8 +219,36 @@ async function main() {
     roleId: rolesMap.nurse.id,
     fullName: 'Feruza Karimova',
     phone: '+998 97 567 44 55',
+    username: 'hamshira',
+    email: 'nurse@bolajon-ziyo.uz',
     passwordHash,
     salaryAmount: BigInt(3800000),
+  });
+
+  await ensureUser({
+    id: 'usr-chef',
+    tenantId: demoTenant.id,
+    branchId: branchChilonzor.id,
+    roleId: rolesMap.chef.id,
+    fullName: 'Rustam Qodirov',
+    phone: '+998 94 555 22 11',
+    username: 'oshpaz',
+    email: 'chef@bolajon-ziyo.uz',
+    passwordHash,
+    salaryAmount: BigInt(4200000),
+  });
+
+  await ensureUser({
+    id: 'usr-guard',
+    tenantId: demoTenant.id,
+    branchId: branchChilonzor.id,
+    roleId: rolesMap.guard.id,
+    fullName: 'Sherzod Alimov',
+    phone: '+998 95 666 33 22',
+    username: 'qorovul',
+    email: 'guard@bolajon-ziyo.uz',
+    passwordHash,
+    salaryAmount: BigInt(3200000),
   });
 
   await ensureUser({
@@ -213,6 +258,8 @@ async function main() {
     roleId: rolesMap.parent.id,
     fullName: 'Shavkat Rahimov',
     phone: '+998 90 777 88 99',
+    username: 'otaona',
+    email: 'parent@bolajon-ziyo.uz',
     passwordHash,
   });
 
@@ -435,6 +482,361 @@ async function main() {
           streamType: 'hls',
           isActive: true,
           sortOrder: 2,
+        },
+      ],
+    });
+  }
+
+  // 10. Rich Demo Showcase Data (groups, extra children, medical flag, cards, pending receipt, expenses, warehouse, pickups, notifications)
+  let grpYulduz = await prisma.group.findFirst({ where: { id: 'grp-yulduzcha' } });
+  if (!grpYulduz) {
+    grpYulduz = await prisma.group.upsert({
+      where: { id: 'grp-yulduzcha' },
+      update: {},
+      create: {
+        id: 'grp-yulduzcha',
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        name: 'Yulduzcha guruhi',
+        ageRange: '4–5 yosh',
+        roomNumber: '102',
+        mainTeacherName: 'Madina Karimova',
+        assistantTeacher: 'Dilafruz Sobirova',
+        capacity: 25,
+        colorTag: '#0284c7',
+      },
+    });
+  }
+
+  await prisma.group.upsert({
+    where: { id: 'grp-quyoshcha' },
+    update: {},
+    create: {
+      id: 'grp-quyoshcha',
+      tenantId: demoTenant.id,
+      branchId: branchChilonzor.id,
+      name: 'Quyoshcha guruhi',
+      ageRange: '5–6 yosh',
+      roomNumber: '103',
+      mainTeacherName: 'Shaxnoza Toshmatova',
+      assistantTeacher: 'Guli Nazarova',
+      capacity: 22,
+      colorTag: '#d97706',
+    },
+  });
+
+  const firstGroup = await prisma.group.findFirst({
+    where: { tenantId: demoTenant.id, deletedAt: null },
+  });
+  const baseGroupId = firstGroup?.id || grpYulduz.id;
+
+  const extraChildrenCount = await prisma.child.count({
+    where: { tenantId: demoTenant.id, deletedAt: null },
+  });
+  if (extraChildrenCount < 5) {
+    const parentExtra = await prisma.parent.upsert({
+      where: { id: 'par-dilbar' },
+      update: {},
+      create: {
+        id: 'par-dilbar',
+        tenantId: demoTenant.id,
+        fullName: 'Dilbar Karimova',
+        phone: '+998 91 333 44 55',
+        workplace: '16-sonli oilaviy poliklinika',
+      },
+    });
+
+    const sampleChildren = [
+      {
+        id: 'ch-amirbek',
+        groupId: grpYulduz.id,
+        fullName: 'Karimov Amirbek',
+        birthDate: new Date('2021-11-18'),
+        gender: 'male',
+        monthlyFee: BigInt(2500000),
+        allergies: 'Sitrus mevalar',
+        dislikedFoods: 'Sutli bo‘tqa',
+        foodNote: 'Iliq suv ichadi',
+        medicalNotes: 'Qon guruhi: III (B) Rh+',
+      },
+      {
+        id: 'ch-soliha',
+        groupId: baseGroupId,
+        fullName: 'Tursunova Soliha',
+        birthDate: new Date('2023-02-05'),
+        gender: 'female',
+        monthlyFee: BigInt(2200000),
+        allergies: '',
+        dislikedFoods: 'Baliq',
+        foodNote: 'Porsiyasi yarim',
+        medicalNotes: 'Sog‘lom',
+      },
+      {
+        id: 'ch-bilol',
+        groupId: grpYulduz.id,
+        fullName: 'Islomov Bilolbek',
+        birthDate: new Date('2022-01-22'),
+        gender: 'male',
+        monthlyFee: BigInt(2500000),
+        allergies: 'Tuxum oqi',
+        dislikedFoods: '',
+        foodNote: '',
+        medicalNotes: 'Tuxumli taomlar berilmasin',
+      },
+      {
+        id: 'ch-yasmina',
+        groupId: 'grp-quyoshcha',
+        fullName: 'Raxmatova Yasmina',
+        birthDate: new Date('2021-06-14'),
+        gender: 'female',
+        monthlyFee: BigInt(2600000),
+        allergies: '',
+        dislikedFoods: 'Qovoq',
+        foodNote: 'Logoped mashg‘ulotiga qatnashadi',
+        medicalNotes: 'Sog‘lom',
+      },
+    ];
+
+    for (const sc of sampleChildren) {
+      await prisma.child.upsert({
+        where: { id: sc.id },
+        update: {},
+        create: {
+          ...sc,
+          tenantId: demoTenant.id,
+          branchId: branchChilonzor.id,
+        },
+      });
+    }
+
+    await prisma.childParent.upsert({
+      where: { childId_parentId: { childId: 'ch-amirbek', parentId: parentExtra.id } },
+      update: {},
+      create: {
+        childId: 'ch-amirbek',
+        parentId: parentExtra.id,
+        relationType: 'Onasi',
+        isPrimaryContact: true,
+      },
+    });
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await prisma.attendance.upsert({
+      where: { childId_date: { childId: 'ch-amirbek', date: todayStr } },
+      update: {},
+      create: {
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        groupId: grpYulduz.id,
+        childId: 'ch-amirbek',
+        date: todayStr,
+        isPresent: true,
+        status: 'late',
+        temperature: 37.4,
+        healthStatus: 'flu',
+        notes: 'Ertalabki tibbiy filtrda biroz harorat aniqlandi (kuzatuvda)',
+        checkedBy: 'Feruza Karimova (Hamshira)',
+      },
+    });
+    await prisma.attendance.upsert({
+      where: { childId_date: { childId: 'ch-soliha', date: todayStr } },
+      update: {},
+      create: {
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        groupId: baseGroupId,
+        childId: 'ch-soliha',
+        date: todayStr,
+        isPresent: true,
+        status: 'present',
+        temperature: 36.6,
+        healthStatus: 'healthy',
+        notes: 'Faol va quvnoq',
+        checkedBy: 'Zilola Rahimova',
+      },
+    });
+  }
+
+  const cardsCount = await prisma.paymentCard.count({
+    where: { tenantId: demoTenant.id, deletedAt: null },
+  });
+  let demoCardId: string | null = null;
+  if (cardsCount === 0) {
+    const c1 = await prisma.paymentCard.create({
+      data: {
+        id: 'card-demo-uzcard',
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        cardType: 'uzcard',
+        bankName: 'Kapitalbank Uzcard',
+        cardNumber: '8600 1204 8810 4418',
+        cardHolder: 'DILNOZA MURODOVA',
+        note: 'To‘lov chekini ilovadan yuboring',
+        isActive: true,
+        sortOrder: 1,
+      },
+    });
+    demoCardId = c1.id;
+    await prisma.paymentCard.create({
+      data: {
+        id: 'card-demo-humo',
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        cardType: 'humo',
+        bankName: 'Ipak Yo‘li Humo',
+        cardNumber: '9860 3501 2290 7721',
+        cardHolder: 'BOLAJON ZIYO MCHJ',
+        note: 'Zaxira karta',
+        isActive: true,
+        sortOrder: 2,
+      },
+    });
+  }
+
+  const existingPending = await prisma.payment.count({
+    where: { tenantId: demoTenant.id, status: 'pending' },
+  });
+  const anyChild = await prisma.child.findFirst({ where: { tenantId: demoTenant.id, deletedAt: null } });
+  if (existingPending === 0 && anyChild) {
+    await prisma.payment.upsert({
+      where: { transactionId: 'TRX-DEMO-PENDING-01' },
+      update: {},
+      create: {
+        tenantId: demoTenant.id,
+        branchId: branchChilonzor.id,
+        childId: anyChild.id,
+        paymentCardId: demoCardId,
+        transactionId: 'TRX-DEMO-PENDING-01',
+        amount: BigInt(1800000),
+        baseAmount: BigInt(1800000),
+        month: 'Dekabr 2026',
+        billingMonth: new Date().toISOString().slice(0, 7),
+        method: 'card_transfer',
+        status: 'pending',
+        receiptNumber: 'CHK-DEMO-1042',
+        paidAt: new Date(),
+      },
+    });
+  }
+
+  const expCount = await prisma.expense.count({ where: { tenantId: demoTenant.id } });
+  if (expCount === 0) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await prisma.expense.createMany({
+      data: [
+        {
+          tenantId: demoTenant.id,
+          branchId: branchChilonzor.id,
+          title: 'Oshxona uchun sabzavot va meva xaridi',
+          category: 'Oziq-ovqat',
+          amount: BigInt(2450000),
+          recipient: 'Chorsu Agro MChJ',
+          paymentMethod: 'Karta / Bank',
+          date: todayStr,
+          notes: 'Haftalik yangi mahsulotlar',
+        },
+        {
+          tenantId: demoTenant.id,
+          branchId: branchChilonzor.id,
+          title: 'Elektr energiyasi va tabiiy gaz to‘lovi',
+          category: 'Kommunal',
+          amount: BigInt(1320000),
+          recipient: 'Hududiy Elektr Tarmoqlari',
+          paymentMethod: 'Hisob raqam',
+          date: todayStr,
+          notes: 'Dekabr oyi avans to‘lovi',
+        },
+        {
+          tenantId: demoTenant.id,
+          branchId: branchChilonzor.id,
+          title: 'Rivojlantiruvchi o‘yinchoqlar va albomlar',
+          category: 'O‘quv jihozlari',
+          amount: BigInt(890000),
+          recipient: 'Bilimdon Savdo',
+          paymentMethod: 'Naqd kassa',
+          date: todayStr,
+        },
+      ],
+    });
+  }
+
+  const whCount = await prisma.warehouseItem.count({ where: { tenantId: demoTenant.id } });
+  if (whCount === 0) {
+    const nowIso = new Date().toISOString().slice(0, 10);
+    await prisma.warehouseItem.createMany({
+      data: [
+        { tenantId: demoTenant.id, branchId: branchChilonzor.id, name: 'Kartoshka', category: 'Sabzavotlar', quantity: 42, unit: 'kg', minThreshold: 15, lastActionAt: nowIso, status: 'enough' },
+        { tenantId: demoTenant.id, branchId: branchChilonzor.id, name: 'Lazer guruch', category: 'Don mahsulotlari', quantity: 26, unit: 'kg', minThreshold: 10, lastActionAt: nowIso, status: 'enough' },
+        { tenantId: demoTenant.id, branchId: branchChilonzor.id, name: 'Mol go‘shti', category: 'Go‘sht', quantity: 14, unit: 'kg', minThreshold: 8, lastActionAt: nowIso, status: 'enough' },
+        { tenantId: demoTenant.id, branchId: branchChilonzor.id, name: 'Tabiiy sut', category: 'Sut mahsulotlari', quantity: 4, unit: 'litr', minThreshold: 12, lastActionAt: nowIso, status: 'low' },
+        { tenantId: demoTenant.id, branchId: branchChilonzor.id, name: 'Sariyog‘', category: 'Sut mahsulotlari', quantity: 2, unit: 'kg', minThreshold: 5, lastActionAt: nowIso, status: 'low' },
+      ],
+    });
+  }
+
+  const pickupCount = await prisma.pickupAuthorization.count({ where: { tenantId: demoTenant.id } });
+  const pickupChild = await prisma.child.findFirst({ where: { id: 'ch-temur' } }) || anyChild;
+  if (pickupCount === 0 && pickupChild) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await prisma.pickupAuthorization.createMany({
+      data: [
+        {
+          tenantId: demoTenant.id,
+          childId: pickupChild.id,
+          personName: 'Rahimov Alisher (Bobosi)',
+          relation: 'Bobosi',
+          phone: '+998 90 311 22 33',
+          passportInfo: 'AB 4419201',
+          pickupDate: todayStr,
+          expectedTime: '17:30',
+          notes: 'Doimiy ishonchli shaxs',
+          status: 'active',
+        },
+        {
+          tenantId: demoTenant.id,
+          childId: pickupChild.id,
+          personName: 'Rahimova Nodira (Onasi)',
+          relation: 'Onasi',
+          phone: '+998 90 777 44 55',
+          passportInfo: 'AD 8820194',
+          pickupDate: todayStr,
+          expectedTime: '18:00',
+          status: 'active',
+        },
+      ],
+    });
+  }
+
+  const notifCount = await prisma.notification.count({ where: { tenantId: demoTenant.id } });
+  if (notifCount === 0) {
+    await prisma.notification.createMany({
+      data: [
+        {
+          tenantId: demoTenant.id,
+          targetRole: 'hisobchi',
+          category: 'payment',
+          title: 'Yangi to‘lov cheki yuborildi',
+          message: 'Ota-ona tomonidan 1 800 000 so‘mlik chek tasdiqlash uchun yuborildi.',
+          type: 'warning',
+          link: '/payments',
+        },
+        {
+          tenantId: demoTenant.id,
+          targetRole: 'hamshira',
+          category: 'medical',
+          title: 'Tibbiy filtr eslatmasi',
+          message: 'Karimov Amirbekda biroz harorat (37.4°C) qayd etildi.',
+          type: 'danger',
+          link: '/medical',
+        },
+        {
+          tenantId: demoTenant.id,
+          targetRole: 'oshpaz',
+          category: 'system',
+          title: 'Ombor zaxirasi kamaydi',
+          message: 'Tabiiy sut va sariyog‘ zaxirasi minimal me’yordan past.',
+          type: 'warning',
+          link: '/warehouse',
         },
       ],
     });

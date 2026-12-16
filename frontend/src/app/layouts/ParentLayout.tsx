@@ -13,6 +13,8 @@ import {
   MobileBottomNav,
   MobileNavIcons,
   SidebarMobileTools,
+  SidebarCloseButton,
+  useMobileDrawerDismiss,
 } from '@/shared/ui/MobileNavChrome';
 import { useParentPortal } from '@/features/parent/context/ParentPortalContext';
 
@@ -25,6 +27,8 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
   const { unreadCount, isOpen: isNotifOpen, setIsOpen: setIsNotifOpen, fetchNotifications } =
     useNotificationStore();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  useMobileDrawerDismiss(isMobileSidebarOpen, () => setIsMobileSidebarOpen(false));
 
   useEffect(() => {
     fetchNotifications('parent');
@@ -66,6 +70,9 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
     <div className="app-shell">
       <div
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'active' : ''}`}
+        role="button"
+        tabIndex={isMobileSidebarOpen ? 0 : -1}
+        aria-label="Menyuni yopish"
         onClick={() => setIsMobileSidebarOpen(false)}
       />
 
@@ -81,6 +88,7 @@ export const ParentLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
             <span className="brand-name">{tenant?.name || 'Bolajon ERP'}</span>
             <span className="brand-tag">{t('parent.brandTag')}</span>
           </div>
+          <SidebarCloseButton onClose={() => setIsMobileSidebarOpen(false)} />
         </div>
 
         {childrenList.length > 0 && (

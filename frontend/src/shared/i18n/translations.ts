@@ -30,8 +30,12 @@ export const translations = {
     'login.fillRequired': 'Login (yoki telefon raqam) va parolni kiriting',
     'login.welcome': 'Xush kelibsiz! Tizimga muvaffaqiyatli kirildi',
     'login.error': 'Kirishda xatolik yuz berdi',
-    'login.demoTitle': 'Tezkor sinov hisoblari (1-bosishda to‘ldirish):',
-    'login.demoPassNote': 'Barcha demo hisoblar uchun parol:',
+    'login.demoTitle': 'Tizimni sinab ko‘ring — rolni tanlab 1 bosishda kiring!',
+    'login.demoSubtitle': 'Barcha rollar haqiqiy demo ma’lumotlar bilan ishlaydi. Chiqish qilganingizda demo parollar avtomatik asl holatiga qaytadi.',
+    'login.demoEnterBtn': 'Sinab ko‘rish →',
+    'login.superadminLocked': 'Login va parol bilan kiriladi',
+    'login.superadminHint': 'Superadmin paneliga kirish uchun shaxsiy login va maxfiy parolni kiriting',
+    'login.demoPassNote': 'Qo‘lda kirish uchun demo parol:',
 
     // Roles
     'role.director': 'Direktor',
@@ -479,8 +483,12 @@ export const translations = {
     'login.fillRequired': 'Введите логин (или телефон) и пароль',
     'login.welcome': 'Добро пожаловать! Вход выполнен успешно',
     'login.error': 'Ошибка входа',
-    'login.demoTitle': 'Быстрый вход для тестирования:',
-    'login.demoPassNote': 'Пароль для всех демо-аккаунтов:',
+    'login.demoTitle': 'Протестируйте систему — выберите роль и войдите в 1 клик!',
+    'login.demoSubtitle': 'Все роли заполнены реальными демо-данными. При выходе демо-пароли автоматически восстанавливаются.',
+    'login.demoEnterBtn': 'Войти →',
+    'login.superadminLocked': 'Вход только по логину и паролю',
+    'login.superadminHint': 'Для входа в панель Суперадмина введите личный логин и пароль',
+    'login.demoPassNote': 'Демо-пароль для ручного входа:',
 
     // Roles
     'role.director': 'Директор',
@@ -928,8 +936,12 @@ export const translations = {
     'login.fillRequired': 'Please enter username (or phone) and password',
     'login.welcome': 'Welcome! Signed in successfully',
     'login.error': 'Authentication failed',
-    'login.demoTitle': 'Quick demo accounts (1-click fill):',
-    'login.demoPassNote': 'Password for all demo accounts:',
+    'login.demoTitle': 'Try the platform — pick any role for instant 1-click access!',
+    'login.demoSubtitle': 'Every role comes preloaded with realistic demo data. Demo passwords automatically reset on sign-out.',
+    'login.demoEnterBtn': 'Try role →',
+    'login.superadminLocked': 'Sign in with credentials only',
+    'login.superadminHint': 'Please enter your personal Superadmin login and secret password',
+    'login.demoPassNote': 'Demo password for manual sign-in:',
 
     // Roles
     'role.director': 'Director',

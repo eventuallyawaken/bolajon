@@ -104,6 +104,7 @@ interface AuthState {
   hasVerifiedSession: boolean;
   superadminSession: { user: AuthUser; accessToken: string } | null;
   login: (phone: string, password: string) => Promise<{ success: boolean; role?: string; message?: string }>;
+  demoLogin: (role: string) => Promise<{ success: boolean; role?: string; message?: string }>;
   logout: () => Promise<void>;
   clearSession: () => void;
   verifySession: () => Promise<boolean>;
@@ -195,6 +196,27 @@ export const useAuthStore = create<AuthState>()(
           return { success: true, role: user?.role };
         } catch (err: any) {
           const msg = err.response?.data?.message || 'Login yoki parol noto‘g‘ri';
+          return { success: false, message: msg };
+        }
+      },
+
+      demoLogin: async (role: string) => {
+        try {
+          const res = await http.post('/auth/demo-login', { role });
+          const { user, tenant, accessToken } = res.data.data;
+          set({
+            user,
+            tenant: tenant || user?.tenant || null,
+            accessToken,
+            activeBranchId: user?.branchId || null,
+            isAuthenticated: true,
+            isVerifying: false,
+            hasVerifiedSession: true,
+            superadminSession: null,
+          });
+          return { success: true, role: user?.role };
+        } catch (err: any) {
+          const msg = err.response?.data?.message || 'Demo hisobga kirishda xatolik';
           return { success: false, message: msg };
         }
       },

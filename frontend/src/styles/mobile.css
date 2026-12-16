@@ -105,6 +105,12 @@ textarea {
     z-index: 85;
   }
 
+  .sidebar-overlay.active,
+  .sidebar-overlay.open {
+    display: block;
+    pointer-events: auto;
+  }
+
   .sidebar {
     z-index: 90;
     max-width: min(84vw, 290px);

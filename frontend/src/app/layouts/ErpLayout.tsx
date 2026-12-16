@@ -16,6 +16,8 @@ import {
   MobileBottomNav,
   MobileNavIcons,
   SidebarMobileTools,
+  SidebarCloseButton,
+  useMobileDrawerDismiss,
   type MobileNavSlot,
   type MobileCenterAction,
 } from '@/shared/ui/MobileNavChrome';
@@ -52,6 +54,8 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
   const [selectedBranch, setSelectedBranch] = useState(activeBranchId || '');
   const [branches, setBranches] = useState<BranchItem[]>([]);
   const [hasBranches, setHasBranches] = useState(false);
+
+  useMobileDrawerDismiss(isMobileSidebarOpen, () => setIsMobileSidebarOpen(false));
 
   const realRole = normalizeRole(user?.role);
 
@@ -159,6 +163,9 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
     <div className="app-shell">
       <div
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'active' : ''}`}
+        role="button"
+        tabIndex={isMobileSidebarOpen ? 0 : -1}
+        aria-label="Menyuni yopish"
         onClick={() => setIsMobileSidebarOpen(false)}
       />
 
@@ -175,6 +182,7 @@ export const ErpLayout: React.FC<ErpLayoutProps> = ({ children }) => {
             <span className="brand-name">Bolajon</span>
             <span className="brand-tag">Kindergarten ERP</span>
           </div>
+          <SidebarCloseButton onClose={() => setIsMobileSidebarOpen(false)} />
         </div>
 
         {/* Filial tanlagich (faqat filial qo‘shilgandan keyin ko‘rinadi) */}

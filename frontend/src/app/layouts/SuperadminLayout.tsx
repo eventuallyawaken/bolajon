@@ -15,6 +15,8 @@ import {
   MobileBottomNav,
   MobileNavIcons,
   SidebarMobileTools,
+  SidebarCloseButton,
+  useMobileDrawerDismiss,
 } from '@/shared/ui/MobileNavChrome';
 
 interface SuperadminLayoutProps {
@@ -37,6 +39,8 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
   } = useSuperadminContext();
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  useMobileDrawerDismiss(isMobileSidebarOpen, () => setIsMobileSidebarOpen(false));
 
   const handleTabChange = (tab: SuperadminTab) => {
     setIsMobileSidebarOpen(false);
@@ -66,6 +70,9 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
       <div
         className={`sidebar-overlay ${isMobileSidebarOpen ? 'active' : ''}`}
         id="sidebarOverlay"
+        role="button"
+        tabIndex={isMobileSidebarOpen ? 0 : -1}
+        aria-label="Menyuni yopish"
         onClick={() => setIsMobileSidebarOpen(false)}
       ></div>
 
@@ -98,6 +105,7 @@ export const SuperadminLayout: React.FC<SuperadminLayoutProps> = ({ children }) 
             <span className="brand-name">Bolajon SaaS</span>
             <span className="superadmin-brand-tag">{t('sa.brandSub')}</span>
           </div>
+          <SidebarCloseButton onClose={() => setIsMobileSidebarOpen(false)} />
         </div>
 
         <nav className="sidebar-nav" aria-label="Superadmin navigatsiya">

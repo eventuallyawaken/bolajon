@@ -46,6 +46,13 @@ export const changePasswordSchema = z.object({
   }),
 });
 
+export const demoLoginSchema = z.object({
+  body: z.object({
+    role: z.enum(['director', 'accountant', 'teacher', 'nurse', 'chef', 'guard', 'parent']),
+  }),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>['body'];
+export type DemoLoginInput = z.infer<typeof demoLoginSchema>['body'];
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>['body'];
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>['body'];

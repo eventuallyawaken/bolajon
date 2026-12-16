@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { prisma } from './config/db.js';
 import { billingService } from './modules/payments/billing.service.js';
 import { telegramService } from './modules/telegram/telegram.service.js';
+import { restoreAllDemoUsers } from './modules/auth/demoAccounts.js';
 
 function getLanAddresses(): string[] {
   const nets = os.networkInterfaces();
@@ -61,9 +62,15 @@ void telegramService.startPolling().catch((err) => {
 });
 telegramService.startScheduler();
 
+// Periodically restore public demo credentials if a tester abandoned a session after editing them
+const demoRestoreTimer = setInterval(() => {
+  void restoreAllDemoUsers();
+}, 30 * 60 * 1000);
+
 const gracefulShutdown = async (signal: string) => {
   console.log(`\n🛑 [${signal}] Signali qabul qilindi. Server to‘xtatilmoqda...`);
   clearInterval(billingCronTimer);
+  clearInterval(demoRestoreTimer);
   telegramService.stopPolling();
   telegramService.stopScheduler();
   server.close(async () => {

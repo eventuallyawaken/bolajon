@@ -4,6 +4,7 @@ import { buildPhoneVariants } from '../../common/utils/phone.js';
 import {
   signAccessToken,
   signRefreshToken,
+  verifyAccessToken,
   verifyRefreshToken,
 } from '../../common/utils/jwt.js';
 import {
@@ -11,7 +12,8 @@ import {
   UnauthorizedError,
   ForbiddenError,
 } from '../../common/errors/AppError.js';
-import type { LoginInput } from './auth.schema.js';
+import type { DemoLoginInput, LoginInput } from './auth.schema.js';
+import { findDemoSpecByRole, restoreDemoUser } from './demoAccounts.js';
 
 async function buildMobileContext(user: {
   id: string;
@@ -79,6 +81,62 @@ async function buildMobileContext(user: {
   return { groupId, groupName, children };
 }
 
+async function issueSessionForUser(user: any) {
+  const jwtPayload = {
+    userId: user.id,
+    tenantId: user.tenantId,
+    branchId: user.branchId,
+    role: user.role.slug,
+  };
+
+  const accessToken = signAccessToken(jwtPayload);
+  const refreshToken = signRefreshToken(jwtPayload);
+
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + 1);
+
+  await prisma.refreshToken.create({
+    data: {
+      userId: user.id,
+      tokenHash: refreshToken,
+      expiresAt,
+    },
+  });
+
+  const extra = await buildMobileContext(user);
+
+  return {
+    user: {
+      id: user.id,
+      fullName: user.fullName,
+      phone: user.phone,
+      username: user.username || null,
+      email: user.email,
+      avatarUrl: user.avatarUrl || null,
+      role: user.role.slug,
+      roleName: user.role.name,
+      tenantId: user.tenantId,
+      tenantName: user.tenant?.name,
+      tenant: user.tenant
+        ? {
+            id: user.tenant.id,
+            name: user.tenant.name,
+            slug: user.tenant.slug,
+            status: user.tenant.status,
+            features: user.tenant.features,
+          }
+        : null,
+      branchId: user.branchId,
+      branchName: user.branch?.name,
+      groupId: extra.groupId,
+      groupName: extra.groupName,
+      children: extra.children,
+    },
+    accessToken,
+    refreshToken,
+  };
+}
+
 export const authService = {
   async login(input: LoginInput) {
     const identifier = (input.login || input.phone || '').trim();
@@ -118,60 +176,31 @@ export const authService = {
       throw new UnauthorizedError('Login, telefon raqam yoki parol noto‘g‘ri');
     }
 
-    const jwtPayload = {
-      userId: user.id,
-      tenantId: user.tenantId,
-      branchId: user.branchId,
-      role: user.role.slug,
-    };
+    return issueSessionForUser(user);
+  },
 
-    const accessToken = signAccessToken(jwtPayload);
-    const refreshToken = signRefreshToken(jwtPayload);
+  async demoLogin(input: DemoLoginInput) {
+    const spec = findDemoSpecByRole(input.role);
+    if (!spec) {
+      throw new BadRequestError('Ushbu rol uchun tezkor demo kirish ruxsat etilmagan');
+    }
 
-    // Save 1-day refresh token in database (Ledger pattern)
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 1);
+    await restoreDemoUser(spec.id);
 
-    await prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: refreshToken,
-        expiresAt,
+    const user = await prisma.user.findUnique({
+      where: { id: spec.id },
+      include: {
+        role: true,
+        tenant: true,
+        branch: true,
       },
     });
 
-    const extra = await buildMobileContext(user);
+    if (!user || user.deletedAt || user.status !== 'active') {
+      throw new UnauthorizedError('Demo hisob hali tayyorlanmagan');
+    }
 
-    return {
-      user: {
-        id: user.id,
-        fullName: user.fullName,
-        phone: user.phone,
-        username: user.username || null,
-        email: user.email,
-        avatarUrl: user.avatarUrl || null,
-        role: user.role.slug,
-        roleName: user.role.name,
-        tenantId: user.tenantId,
-        tenantName: user.tenant?.name,
-        tenant: user.tenant
-          ? {
-              id: user.tenant.id,
-              name: user.tenant.name,
-              slug: user.tenant.slug,
-              status: user.tenant.status,
-              features: user.tenant.features,
-            }
-          : null,
-        branchId: user.branchId,
-        branchName: user.branch?.name,
-        groupId: extra.groupId,
-        groupName: extra.groupName,
-        children: extra.children,
-      },
-      accessToken,
-      refreshToken,
-    };
+    return issueSessionForUser(user);
   },
 
   async refreshToken(token: string) {
@@ -220,12 +249,33 @@ export const authService = {
     }
   },
 
-  async logout(token: string) {
+  async logout(token?: string, accessToken?: string) {
+    let resolvedUserId: string | null = null;
+
+    if (accessToken) {
+      try {
+        resolvedUserId = verifyAccessToken(accessToken).userId;
+      } catch {
+        // Ignore expired or malformed access token during logout
+      }
+    }
+
     if (token) {
+      if (!resolvedUserId) {
+        const dbToken = await prisma.refreshToken.findUnique({
+          where: { tokenHash: token },
+          select: { userId: true },
+        });
+        resolvedUserId = dbToken?.userId || null;
+      }
       await prisma.refreshToken.updateMany({
         where: { tokenHash: token },
         data: { revokedAt: new Date() },
       });
+    }
+
+    if (resolvedUserId) {
+      await restoreDemoUser(resolvedUserId);
     }
   },
 
