@@ -1,31 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
-import type { HandoverChildItem, HandoverPickupRecord } from '../types';
+import type { HandoverRowState } from '../types';
 
 interface HandoverCaptureModalProps {
   isOpen: boolean;
   onClose: () => void;
-  child: HandoverChildItem | null;
-  activeNotice?: HandoverPickupRecord | null;
-  editRecord?: HandoverPickupRecord | null;
-  onSubmit: (payload: {
+  row: HandoverRowState | null;
+  onSavePhoto: (payload: {
+    childId: string;
+    pickupId?: string;
     personName: string;
     relation: string;
     phone: string;
-    handoverPhotoUrl?: string;
-    handoverNotes?: string;
+    handoverPhotoUrl: string;
+    handoverNotes: string;
   }) => Promise<void>;
 }
 
 const RELATION_PRESETS = ['Ota-onasi', 'Bobosi', 'Buvisi', 'Amakisi / Tog‘asi', 'Xolasi / Ammasi', 'Boshqa'];
-const NOTE_PRESETS = [
-  'Sog‘-salomat topshirildi',
-  'Ota-onasi o‘zi olib ketdi',
-  'Sumka va buyumlari berildi',
-  'Dorilari va kundalik tavsiya yetkazildi',
-];
 
 function compressImageDataUrl(source: CanvasImageSource, width: number, height: number): string {
   const maxDim = 720;
@@ -62,12 +56,9 @@ async function compressFileToDataUrl(file: File): Promise<string> {
 export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
   isOpen,
   onClose,
-  child,
-  activeNotice,
-  editRecord,
-  onSubmit,
+  row,
+  onSavePhoto,
 }) => {
-  const isEditMode = Boolean(editRecord);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -81,7 +72,7 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
   const [cameraError, setCameraError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) {
         track.stop();
@@ -92,44 +83,12 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
       videoRef.current.srcObject = null;
     }
     setIsCameraOpen(false);
-  };
+  }, []);
 
-  useEffect(() => {
-    if (!isOpen || !child) {
-      stopCamera();
-      return;
-    }
-
-    setCameraError('');
-    if (editRecord) {
-      setPersonName(editRecord.personName);
-      setRelation(editRecord.relation || 'Ota-onasi');
-      setPhone(editRecord.phone || '');
-      setHandoverNotes(editRecord.handoverNotes || '');
-      setHandoverPhotoUrl(editRecord.handoverPhotoUrl || '');
-    } else if (activeNotice) {
-      setPersonName(activeNotice.personName);
-      setRelation(activeNotice.relation || 'Ota-onasi');
-      setPhone(activeNotice.phone || '');
-      setHandoverNotes('');
-      setHandoverPhotoUrl('');
-    } else {
-      setPersonName(child.primaryParentName || '');
-      setRelation('Ota-onasi');
-      setPhone(child.primaryParentPhone || '');
-      setHandoverNotes('');
-      setHandoverPhotoUrl('');
-    }
-
-    return () => {
-      stopCamera();
-    };
-  }, [isOpen, child, activeNotice, editRecord]);
-
-  const startCamera = async () => {
+  const startCamera = useCallback(async () => {
     setCameraError('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Brauzer jonli kamerani qo‘llab-quvvatlamaydi — pastdagi fayl/kamera tugmasidan foydalaning.');
+      setCameraError('Brauzer jonli kamerani qo‘llamaydi — pastdagi «Fayl / Kameradan tanlash» tugmasidan foydalaning.');
       return;
     }
     try {
@@ -147,9 +106,31 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
         }
       });
     } catch {
-      setCameraError('Kameraga ruxsat berilmadi yoki kamera topilmadi. «Kameradan / Fayldan tanlash» tugmasi orqali rasm yuklashingiz mumkin.');
+      setCameraError('Kameraga ruxsat berilmadi yoki kamera ulanmagan. Fayldan rasm yuklashingiz mumkin.');
     }
-  };
+  }, [stopCamera]);
+
+  useEffect(() => {
+    if (!isOpen || !row) {
+      stopCamera();
+      return;
+    }
+
+    setCameraError('');
+    setPersonName(row.hasParentNotice ? row.noticePersonName : row.primaryParentName);
+    setRelation(row.hasParentNotice ? row.noticeRelation || 'Ota-onasi' : 'Ota-onasi');
+    setPhone(row.hasParentNotice ? row.noticePhone : row.primaryParentPhone);
+    setHandoverNotes(row.handoverNotes || '');
+    setHandoverPhotoUrl(row.handoverPhotoUrl || '');
+
+    if (!row.handoverPhotoUrl) {
+      void startCamera();
+    }
+
+    return () => {
+      stopCamera();
+    };
+  }, [isOpen, row, startCamera, stopCamera]);
 
   const captureFromVideo = () => {
     const video = videoRef.current;
@@ -183,20 +164,19 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
     }
   };
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isEditMode && personName.trim().length < 2) {
-      toast.warning('Olib ketuvchining ismi familiyasini kiriting');
-      return;
-    }
+    if (!row) return;
     try {
       setIsSubmitting(true);
-      await onSubmit({
-        personName: personName.trim(),
+      await onSavePhoto({
+        childId: row.childId,
+        pickupId: row.pickupId,
+        personName: personName.trim() || row.primaryParentName || 'Ota-onasi',
         relation: relation.trim() || 'Ota-onasi',
         phone: phone.trim(),
-        handoverPhotoUrl: handoverPhotoUrl || undefined,
-        handoverNotes: handoverNotes.trim() || undefined,
+        handoverPhotoUrl,
+        handoverNotes: handoverNotes.trim(),
       });
       stopCamera();
       onClose();
@@ -205,7 +185,7 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
     }
   };
 
-  if (!child) return null;
+  if (!row) return null;
 
   return (
     <Modal
@@ -214,8 +194,8 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
         stopCamera();
         onClose();
       }}
-      title={isEditMode ? `Topshirish izohi va foto — ${child.childName}` : `Bolani topshirish — ${child.childName}`}
-      size="lg"
+      title={`📸 Rasmga olish — ${row.childName}`}
+      size="md"
       footer={
         <>
           <Button
@@ -227,178 +207,107 @@ export const HandoverCaptureModal: React.FC<HandoverCaptureModalProps> = ({
             }}
             disabled={isSubmitting}
           >
-            Bekor qilish
+            Yopish
           </Button>
-          <Button variant="primary" type="submit" form="handover-capture-form" disabled={isSubmitting}>
-            {isSubmitting ? 'Saqlanmoqda...' : isEditMode ? '💾 Izoh va fotoni saqlash' : '✅ Topshirish va Saqlash'}
+          <Button variant="primary" type="submit" form="handover-photo-form" disabled={isSubmitting}>
+            {isSubmitting ? 'Saqlanmoqda...' : '✅ Saqlash'}
           </Button>
         </>
       }
     >
-      <form id="handover-capture-form" onSubmit={handleFormSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {/* Parent pickup notice preview if exists */}
-        {activeNotice && activeNotice.hasParentNotice && (
-          <div className="handover-notice-box">
-            <div className="handover-notice-title">
-              <span>📩 Ota-ona yuborgan olib ketish eslatmasi</span>
-              {activeNotice.expectedTime && <span>🕒 {activeNotice.expectedTime}</span>}
+      <form id="handover-photo-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* Camera or Preview Stage */}
+        <div className="handover-camera-stage">
+          {isCameraOpen ? (
+            <video ref={videoRef} autoPlay playsInline muted className="handover-camera-video" />
+          ) : handoverPhotoUrl ? (
+            <img src={handoverPhotoUrl} alt={row.childName} className="handover-camera-preview" />
+          ) : (
+            <div style={{ color: '#94a3b8', fontSize: 13, padding: 24, textAlign: 'center' }}>
+              Kamera ishga tushmoqda yoki pastdan rasm tanlang
             </div>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              {activeNotice.parentPhotoUrl && (
-                <img
-                  src={activeNotice.parentPhotoUrl}
-                  alt={activeNotice.personName}
-                  style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
-                />
-              )}
-              <div style={{ fontSize: 12.5, color: 'var(--text-primary)', lineHeight: 1.45 }}>
-                <div>
-                  <strong>{activeNotice.personName}</strong> ({activeNotice.relation})
-                </div>
-                {activeNotice.phone && <div className="text-muted">📞 {activeNotice.phone}</div>}
-                {activeNotice.passportInfo && <div className="text-muted">🪪 Pasport: {activeNotice.passportInfo}</div>}
-                {activeNotice.parentNotes && <div style={{ marginTop: 2 }}>📝 {activeNotice.parentNotes}</div>}
-              </div>
-            </div>
+          )}
+        </div>
+
+        {cameraError && (
+          <div className="alert-box alert-box-warning" style={{ fontSize: 12, padding: '8px 12px' }}>
+            {cameraError}
           </div>
         )}
 
-        {/* Who is picking up */}
-        {!isEditMode && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Kim olib ketmoqda (F.I.Sh.) *</label>
-              <input
-                type="text"
-                className="form-control"
-                value={personName}
-                onChange={(e) => setPersonName(e.target.value)}
-                placeholder="Masalan: Rahimov Alisher"
-                required
-              />
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Qarindoshligi</label>
-              <select className="form-control" value={relation} onChange={(e) => setRelation(e.target.value)}>
-                {RELATION_PRESETS.map((rel) => (
-                  <option key={rel} value={rel}>
-                    {rel}
-                  </option>
-                ))}
-                {!RELATION_PRESETS.includes(relation) && <option value={relation}>{relation}</option>}
-              </select>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Telefon raqami (ixtiyoriy)</label>
-              <input
-                type="text"
-                className="form-control"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+998 90 ..."
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Optional Camera / Photo Capture */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <label className="form-label" style={{ marginBottom: 0 }}>
-              Topshirish fotosi <span className="text-muted" style={{ fontWeight: 500 }}>(ixtiyoriy)</span>
-            </label>
-            {handoverPhotoUrl && (
-              <button
-                type="button"
-                className="handover-chip-btn"
-                style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
-                onClick={() => setHandoverPhotoUrl('')}
-              >
-                Rasmni o‘chirish
-              </button>
-            )}
-          </div>
-
-          {(isCameraOpen || handoverPhotoUrl) && (
-            <div className="handover-camera-stage">
-              {isCameraOpen ? (
-                <video ref={videoRef} autoPlay playsInline muted className="handover-camera-video" />
-              ) : (
-                <img src={handoverPhotoUrl} alt="Topshirish fotosi" className="handover-camera-preview" />
-              )}
-            </div>
+        <div className="handover-camera-actions">
+          {isCameraOpen ? (
+            <>
+              <Button type="button" variant="primary" size="sm" onClick={captureFromVideo}>
+                📸 Rasmga olish
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={stopCamera}>
+                To‘xtatish
+              </Button>
+            </>
+          ) : (
+            <Button type="button" variant="secondary" size="sm" onClick={() => void startCamera()}>
+              📷 {handoverPhotoUrl ? 'Qayta rasmga olish' : 'Kamerani yoqish'}
+            </Button>
           )}
-
-          {cameraError && (
-            <div className="alert-box alert-box-warning" style={{ fontSize: 12, padding: '8px 12px' }}>
-              {cameraError}
-            </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+            📁 Fayldan yuklash
+          </Button>
+          {handoverPhotoUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+              onClick={() => setHandoverPhotoUrl('')}
+            >
+              🗑 O‘chirish
+            </Button>
           )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            style={{ display: 'none' }}
+            onChange={(e) => void handleFileChange(e)}
+          />
+        </div>
 
-          <div className="handover-camera-actions">
-            {isCameraOpen ? (
-              <>
-                <Button type="button" variant="primary" size="sm" onClick={captureFromVideo}>
-                  📸 Rasmga olish (Muhrlash)
-                </Button>
-                <Button type="button" variant="secondary" size="sm" onClick={stopCamera}>
-                  Kamerani yopish
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button type="button" variant="secondary" size="sm" onClick={() => void startCamera()}>
-                  📷 {handoverPhotoUrl ? 'Kameradan qayta olish' : 'Kamerani yoqish'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  📁 Kamera / Fayldan yuklash
-                </Button>
-              </>
-            )}
+        {/* Receiver details (clean form-input & form-select matching project styles) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="form-group">
+            <label className="form-label">Olib ketuvchi</label>
             <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              style={{ display: 'none' }}
-              onChange={(e) => void handleFileChange(e)}
+              type="text"
+              className="form-input"
+              value={personName}
+              onChange={(e) => setPersonName(e.target.value)}
+              placeholder="F.I.Sh."
             />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Qarindoshligi</label>
+            <select className="form-select" value={relation} onChange={(e) => setRelation(e.target.value)}>
+              {RELATION_PRESETS.map((rel) => (
+                <option key={rel} value={rel}>
+                  {rel}
+                </option>
+              ))}
+              {!RELATION_PRESETS.includes(relation) && <option value={relation}>{relation}</option>}
+            </select>
           </div>
         </div>
 
-        {/* Notes */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label">Topshirish izohi (ixtiyoriy)</label>
-          <textarea
-            className="form-control"
-            rows={2}
+        <div className="form-group">
+          <label className="form-label">Izoh (ixtiyoriy)</label>
+          <input
+            type="text"
+            className="form-input"
             value={handoverNotes}
             onChange={(e) => setHandoverNotes(e.target.value)}
-            placeholder="Masalan: Sog‘-salomat bobosiga topshirildi, sumkasida kiyimlari bor..."
+            placeholder="Masalan: Sog‘-salomat bobosiga topshirildi..."
           />
-          <div className="handover-quick-chips" style={{ marginTop: 8 }}>
-            {NOTE_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className="handover-chip-btn"
-                onClick={() =>
-                  setHandoverNotes((prev) =>
-                    prev.trim() ? `${prev.trim()}. ${preset}` : preset
-                  )
-                }
-              >
-                + {preset}
-              </button>
-            ))}
-          </div>
         </div>
       </form>
     </Modal>

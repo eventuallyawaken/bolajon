@@ -3,6 +3,7 @@ import type {
   CompleteHandoverInput,
   HandoverChildItem,
   HandoverPickupRecord,
+  SaveBatchHandoverItem,
 } from './types';
 
 export const handoverApi = {
@@ -16,6 +17,14 @@ export const handoverApi = {
   async completeHandover(input: CompleteHandoverInput): Promise<HandoverPickupRecord> {
     const res = await http.post('/handover/complete', input);
     return res.data?.data;
+  },
+
+  async saveBatch(date: string, records: SaveBatchHandoverItem[]): Promise<{ savedCount: number; message: string }> {
+    const res = await http.post('/handover/save', { date, records });
+    return {
+      savedCount: Number(res.data?.data?.savedCount ?? 0),
+      message: res.data?.message || 'Bolani topshirish ma’lumotlari saqlandi!',
+    };
   },
 
   async updateNote(

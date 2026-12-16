@@ -230,4 +230,187 @@ export const handoverService = {
 
     return serializePickupRecord(updated);
   },
+
+  async saveBatchHandover(
+    tenantId: string,
+    actorUserId: string,
+    actorName: string,
+    input: {
+      date?: string;
+      records: {
+        childId: string;
+        pickupId?: string;
+        isPickedUp: boolean;
+        personName?: string;
+        relation?: string;
+        phone?: string;
+        handoverNotes?: string;
+        handoverPhotoUrl?: string;
+      }[];
+    }
+  ) {
+    const { dateStr, timeStr } = getTashkentNow();
+    const targetDate = input.date || dateStr;
+    const now = new Date();
+    let updatedCount = 0;
+
+    const children = await prisma.child.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        id: { in: input.records.map((r) => r.childId) },
+      },
+      include: {
+        parents: { include: { parent: { select: { fullName: true, phone: true } } } },
+      },
+    });
+    const childMap = new Map(children.map((c) => [c.id, c]));
+
+    for (const rec of input.records) {
+      const child = childMap.get(rec.childId);
+      if (!child) continue;
+      const primaryParent = child.parents[0]?.parent;
+      const defaultPersonName = rec.personName?.trim() || primaryParent?.fullName || 'Ota-onasi';
+      const defaultRelation = rec.relation?.trim() || 'Ota-onasi';
+      const defaultPhone = rec.phone?.trim() ?? (primaryParent?.phone || '');
+      const cleanedNotes = rec.handoverNotes?.trim() || null;
+      const cleanedPhoto = rec.handoverPhotoUrl?.trim() || undefined;
+
+      const existing = rec.pickupId
+        ? await prisma.pickupAuthorization.findFirst({
+            where: { id: rec.pickupId, tenantId, childId: child.id },
+          })
+        : await prisma.pickupAuthorization.findFirst({
+            where: {
+              tenantId,
+              childId: child.id,
+              pickupDate: targetDate,
+              status: { not: 'cancelled' },
+            },
+            orderBy: { createdAt: 'desc' },
+          });
+
+      if (rec.isPickedUp) {
+        if (existing) {
+          const wasPickedUp = existing.status === 'picked_up';
+          const changed =
+            !wasPickedUp ||
+            (existing.handoverNotes || '') !== (cleanedNotes || '') ||
+            (cleanedPhoto !== undefined && (existing.handoverPhotoUrl || '') !== cleanedPhoto);
+
+          if (changed) {
+            const saved = await prisma.pickupAuthorization.update({
+              where: { id: existing.id },
+              data: {
+                status: 'picked_up',
+                handoverNotes: cleanedNotes,
+                ...(cleanedPhoto !== undefined ? { handoverPhotoUrl: cleanedPhoto || null } : {}),
+                ...(wasPickedUp
+                  ? {}
+                  : {
+                      confirmedByUserId: actorUserId,
+                      confirmedByName: actorName,
+                      pickedUpAt: now,
+                    }),
+              },
+            });
+            updatedCount += 1;
+
+            if (!wasPickedUp) {
+              const noteLine = cleanedNotes ? ` Izoh: ${cleanedNotes}.` : '';
+              await notificationsService.notifyChildParents(tenantId, child.id, {
+                title: `Bola topshirildi: ${child.fullName}`,
+                message: `${child.fullName} soat ${timeStr} da ${saved.personName} (${saved.relation}) ga topshirildi.${noteLine} Topshirdi: ${actorName}.`,
+                type: 'success',
+                link: '/parent',
+                category: 'attendance',
+                photoUrl: saved.handoverPhotoUrl || saved.photoUrl || undefined,
+              });
+            }
+          }
+        } else {
+          const created = await prisma.pickupAuthorization.create({
+            data: {
+              tenantId,
+              childId: child.id,
+              createdByUserId: null,
+              personName: defaultPersonName,
+              relation: defaultRelation,
+              phone: defaultPhone,
+              pickupDate: targetDate,
+              handoverPhotoUrl: cleanedPhoto || null,
+              handoverNotes: cleanedNotes,
+              status: 'picked_up',
+              confirmedByUserId: actorUserId,
+              confirmedByName: actorName,
+              pickedUpAt: now,
+            },
+          });
+          updatedCount += 1;
+
+          const noteLine = cleanedNotes ? ` Izoh: ${cleanedNotes}.` : '';
+          await notificationsService.notifyChildParents(tenantId, child.id, {
+            title: `Bola topshirildi: ${child.fullName}`,
+            message: `${child.fullName} soat ${timeStr} da ${created.personName} (${created.relation}) ga topshirildi.${noteLine} Topshirdi: ${actorName}.`,
+            type: 'success',
+            link: '/parent',
+            category: 'attendance',
+            photoUrl: created.handoverPhotoUrl || undefined,
+          });
+        }
+      } else if (existing) {
+        if (existing.createdByUserId) {
+          // Revert parent notice back to active/waiting and keep note if any
+          if (existing.status !== 'active' || (existing.handoverNotes || '') !== (cleanedNotes || '')) {
+            await prisma.pickupAuthorization.update({
+              where: { id: existing.id },
+              data: {
+                status: 'active',
+                confirmedByUserId: null,
+                confirmedByName: null,
+                pickedUpAt: null,
+                handoverNotes: cleanedNotes,
+              },
+            });
+            updatedCount += 1;
+          }
+        } else if (cleanedNotes || cleanedPhoto) {
+          // Keep as active draft if note or photo exists
+          await prisma.pickupAuthorization.update({
+            where: { id: existing.id },
+            data: {
+              status: 'active',
+              confirmedByUserId: null,
+              confirmedByName: null,
+              pickedUpAt: null,
+              handoverNotes: cleanedNotes,
+              ...(cleanedPhoto !== undefined ? { handoverPhotoUrl: cleanedPhoto || null } : {}),
+            },
+          });
+          updatedCount += 1;
+        } else if (existing.status === 'picked_up') {
+          await prisma.pickupAuthorization.delete({ where: { id: existing.id } });
+          updatedCount += 1;
+        }
+      } else if (cleanedNotes || cleanedPhoto) {
+        await prisma.pickupAuthorization.create({
+          data: {
+            tenantId,
+            childId: child.id,
+            createdByUserId: null,
+            personName: defaultPersonName,
+            relation: defaultRelation,
+            phone: defaultPhone,
+            pickupDate: targetDate,
+            handoverPhotoUrl: cleanedPhoto || null,
+            handoverNotes: cleanedNotes,
+            status: 'active',
+          },
+        });
+        updatedCount += 1;
+      }
+    }
+
+    return { savedCount: updatedCount };
+  },
 };

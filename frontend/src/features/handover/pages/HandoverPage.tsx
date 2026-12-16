@@ -3,29 +3,56 @@ import { toast } from 'react-toastify';
 import { groupsApi } from '@/features/groups/api';
 import type { KindergartenGroup } from '@/features/groups/types';
 import { useBranchSync } from '@/shared/hooks/useBranchSync';
-import { Modal } from '@/shared/ui/Modal';
+import { useAuthStore } from '@/shared/store/useAuthStore';
 import { Button } from '@/shared/ui/Button';
 import { handoverApi } from '../api';
-import type { HandoverChildItem, HandoverPickupRecord } from '../types';
-import { HandoverChildCard } from '../components/HandoverChildCard';
+import type { HandoverChildItem, HandoverRowState } from '../types';
+import { HandoverTable } from '../components/HandoverTable';
 import { HandoverCaptureModal } from '../components/HandoverCaptureModal';
 
-type FilterStatus = 'all' | 'has_notice' | 'waiting' | 'picked_up';
+function mapQueueItemToRow(item: HandoverChildItem): HandoverRowState {
+  const activeNotice = item.pendingNotices[0];
+  const latestDone = item.completedHandovers[0];
+  const refNotice = activeNotice || item.completedHandovers.find((h) => h.hasParentNotice);
+  const currentRecord = activeNotice || latestDone;
+
+  return {
+    childId: item.childId,
+    childName: item.childName,
+    initials: item.initials,
+    groupName: item.groupName,
+    primaryParentName: item.primaryParentName,
+    primaryParentPhone: item.primaryParentPhone,
+    isPresentToday: item.isPresentToday,
+    morningNote: item.morningNote,
+    pickupId: currentRecord?.id,
+    hasParentNotice: Boolean(refNotice?.hasParentNotice),
+    noticePersonName: refNotice?.personName || item.primaryParentName,
+    noticeRelation: refNotice?.relation || 'Ota-onasi',
+    noticePhone: refNotice?.phone || item.primaryParentPhone,
+    noticePassportInfo: refNotice?.passportInfo || '',
+    noticeExpectedTime: refNotice?.expectedTime || '',
+    noticeParentNotes: refNotice?.parentNotes || '',
+    noticeParentPhotoUrl: refNotice?.parentPhotoUrl || '',
+    isPickedUp: item.handoverStatus === 'picked_up' || Boolean(latestDone && !activeNotice),
+    handoverPhotoUrl: latestDone?.handoverPhotoUrl || '',
+    handoverNotes: latestDone?.handoverNotes || activeNotice?.handoverNotes || '',
+    confirmedByName: latestDone?.confirmedByName || '',
+    pickedUpAt: latestDone?.pickedUpAt,
+  };
+}
 
 export const HandoverPage: React.FC = () => {
   const branchSync = useBranchSync();
+  const user = useAuthStore((s) => s.user);
   const [groups, setGroups] = useState<KindergartenGroup[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState('all');
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
-  const [items, setItems] = useState<HandoverChildItem[]>([]);
+  const [rows, setRows] = useState<HandoverRowState[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
-  const [modalChild, setModalChild] = useState<HandoverChildItem | null>(null);
-  const [modalNotice, setModalNotice] = useState<HandoverPickupRecord | null>(null);
-  const [modalEditRecord, setModalEditRecord] = useState<HandoverPickupRecord | null>(null);
-  const [previewPhoto, setPreviewPhoto] = useState<{ url: string; caption: string } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [cameraRow, setCameraRow] = useState<HandoverRowState | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -45,10 +72,10 @@ export const HandoverPage: React.FC = () => {
     setIsLoading(true);
     try {
       const list = await handoverApi.getQueue(groupId, date);
-      setItems(list);
+      setRows(list.map(mapQueueItemToRow));
     } catch {
-      toast.error('Bolani topshirish ro‘yxatini yuklashda xatolik');
-      setItems([]);
+      toast.error('Bolani topshirish ma’lumotlarini yuklashda xatolik');
+      setRows([]);
     } finally {
       setIsLoading(false);
     }
@@ -58,90 +85,111 @@ export const HandoverPage: React.FC = () => {
     void loadQueue(selectedGroupId, selectedDate);
   }, [selectedGroupId, selectedDate, branchSync, loadQueue]);
 
-  const stats = useMemo(() => {
-    const total = items.length;
-    const noticeCount = items.filter((i) => i.pendingNotices.length > 0).length;
-    const pickedUpCount = items.filter((i) => i.handoverStatus === 'picked_up').length;
-    const waitingCount = total - pickedUpCount;
-    return { total, noticeCount, pickedUpCount, waitingCount };
-  }, [items]);
-
-  const filteredItems = useMemo(() => {
+  const filteredRows = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return items.filter((item) => {
-      if (statusFilter === 'has_notice' && item.pendingNotices.length === 0) return false;
-      if (statusFilter === 'waiting' && item.handoverStatus === 'picked_up') return false;
-      if (statusFilter === 'picked_up' && item.handoverStatus !== 'picked_up') return false;
-      if (!q) return true;
-      const inChild = item.childName.toLowerCase().includes(q) || item.primaryParentName.toLowerCase().includes(q);
-      const inNotices = item.pendingNotices.some((n) => n.personName.toLowerCase().includes(q));
-      const inDone = item.completedHandovers.some((n) => n.personName.toLowerCase().includes(q));
-      return inChild || inNotices || inDone;
-    });
-  }, [items, searchTerm, statusFilter]);
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        r.childName.toLowerCase().includes(q) ||
+        r.primaryParentName.toLowerCase().includes(q) ||
+        r.noticePersonName.toLowerCase().includes(q) ||
+        r.groupName.toLowerCase().includes(q)
+    );
+  }, [rows, searchTerm]);
 
-  const handleOpenCreate = (child: HandoverChildItem, notice?: HandoverPickupRecord) => {
-    setModalChild(child);
-    setModalNotice(notice || null);
-    setModalEditRecord(null);
+  const summary = useMemo(() => {
+    const total = rows.length;
+    const noticeCount = rows.filter((r) => r.hasParentNotice).length;
+    const pickedUp = rows.filter((r) => r.isPickedUp).length;
+    const waiting = total - pickedUp;
+    return { total, noticeCount, pickedUp, waiting };
+  }, [rows]);
+
+  const handleTogglePickedUp = (childId: string, isPickedUp: boolean) => {
+    setRows((prev) =>
+      prev.map((r) => (r.childId === childId ? { ...r, isPickedUp } : r))
+    );
   };
 
-  const handleOpenEdit = (child: HandoverChildItem, record: HandoverPickupRecord) => {
-    setModalChild(child);
-    setModalNotice(null);
-    setModalEditRecord(record);
+  const handleUpdateNotes = (childId: string, notes: string) => {
+    setRows((prev) =>
+      prev.map((r) => (r.childId === childId ? { ...r, handoverNotes: notes } : r))
+    );
   };
 
-  const handleCloseModal = () => {
-    setModalChild(null);
-    setModalNotice(null);
-    setModalEditRecord(null);
+  const handleMarkAllPickedUp = () => {
+    setRows((prev) => prev.map((r) => ({ ...r, isPickedUp: true })));
+    toast.info('Barcha bolalar "Topshirildi" belgilandi. Saqlash tugmasini bosing.');
   };
 
-  const handleModalSubmit = async (payload: {
+  const handleSaveAll = async () => {
+    if (rows.length === 0) return;
+    try {
+      setIsSaving(true);
+      const res = await handoverApi.saveBatch(
+        selectedDate,
+        rows.map((r) => ({
+          childId: r.childId,
+          pickupId: r.pickupId,
+          isPickedUp: r.isPickedUp,
+          personName: r.hasParentNotice ? r.noticePersonName : r.primaryParentName,
+          relation: r.hasParentNotice ? r.noticeRelation : 'Ota-onasi',
+          phone: r.hasParentNotice ? r.noticePhone : r.primaryParentPhone,
+          handoverNotes: r.handoverNotes,
+          handoverPhotoUrl: r.handoverPhotoUrl || undefined,
+        }))
+      );
+      toast.success(res.message);
+      await loadQueue(selectedGroupId, selectedDate);
+    } catch {
+      toast.error('Topshirish ma’lumotlarini saqlashda xatolik yuz berdi');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSavePhoto = async (payload: {
+    childId: string;
+    pickupId?: string;
     personName: string;
     relation: string;
     phone: string;
-    handoverPhotoUrl?: string;
-    handoverNotes?: string;
+    handoverPhotoUrl: string;
+    handoverNotes: string;
   }) => {
-    if (!modalChild) return;
-    if (modalEditRecord) {
-      await handoverApi.updateNote(modalEditRecord.id, {
-        handoverNotes: payload.handoverNotes || '',
-        ...(payload.handoverPhotoUrl !== undefined
-          ? { handoverPhotoUrl: payload.handoverPhotoUrl }
-          : { handoverPhotoUrl: '' }),
+    if (payload.pickupId && cameraRow?.isPickedUp) {
+      await handoverApi.updateNote(payload.pickupId, {
+        handoverNotes: payload.handoverNotes,
+        handoverPhotoUrl: payload.handoverPhotoUrl,
       });
-      toast.success('Topshirish izohi va foto yangilandi!');
     } else {
       await handoverApi.completeHandover({
-        childId: modalChild.childId,
-        pickupId: modalNotice?.id,
+        childId: payload.childId,
+        pickupId: payload.pickupId,
         date: selectedDate,
         personName: payload.personName,
         relation: payload.relation,
         phone: payload.phone,
-        handoverPhotoUrl: payload.handoverPhotoUrl,
-        handoverNotes: payload.handoverNotes,
+        handoverPhotoUrl: payload.handoverPhotoUrl || undefined,
+        handoverNotes: payload.handoverNotes || undefined,
       });
-      toast.success(`"${modalChild.childName}" muvaffaqiyatli topshirildi!`);
     }
+    toast.success(payload.handoverPhotoUrl ? 'Topshirish fotosi va izoh saqlandi!' : 'Topshirish saqlandi!');
     await loadQueue(selectedGroupId, selectedDate);
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Filters Header */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Controls Header (matches AttendancePage) */}
       <div className="attendance-controls">
         <div className="attendance-filters" style={{ flexWrap: 'wrap' }}>
           <select
             className="branch-select"
-            style={{ width: 'auto', minWidth: 'min(100%, 220px)' }}
+            style={{ width: 'auto', minWidth: 'min(100%, 240px)' }}
             value={selectedGroupId}
             onChange={(e) => setSelectedGroupId(e.target.value)}
           >
-            <option value="all">Barcha guruhlar ({items.length} ta bola)</option>
+            <option value="all">Barcha guruhlar ({rows.length} ta bola)</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name} ({g.ageRange}) — {g.currentCount} bola
@@ -158,21 +206,57 @@ export const HandoverPage: React.FC = () => {
 
           <input
             type="search"
-            className="form-control"
-            style={{ width: 'min(100%, 240px)' }}
-            placeholder="Bola, ota-ona yoki olib ketuvchi..."
+            className="form-input"
+            style={{ width: 'min(100%, 230px)', padding: '7px 12px' }}
+            placeholder="Bola yoki olib ketuvchi..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
+
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleMarkAllPickedUp}
+            disabled={rows.length === 0}
+          >
+            Barchasini «Topshirildi» belgilash
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void handleSaveAll()}
+            disabled={isSaving || rows.length === 0}
+          >
+            {isSaving ? 'Saqlanmoqda...' : 'Topshirishni saqlash'}
+          </Button>
+        </div>
       </div>
 
-      {/* Summary KPIs */}
-      <section className="att-summary-strip" aria-label="Topshirish ko‘rsatkichlari">
+      {/* Notice Banner (matches AttendancePage) */}
+      <div className="att-notice-banner">
+        <div className="att-notice-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span>
+            <strong>Bolani topshirish nazorati:</strong> Ota-ona yuborgan olib ketish eslatmalarini solishtiring, kamera iconi orqali darrov rasmga oling va izoh yozing. Saqlanganda ota-onalarga veb va Telegram orqali xabar yuboriladi.
+          </span>
+        </div>
+        <span className="text-muted" style={{ fontSize: 11.5, fontWeight: 600 }}>
+          {user?.fullName || 'Tarbiyachi'}
+        </span>
+      </div>
+
+      {/* Summary Strip (matches AttendancePage) */}
+      <section className="att-summary-strip" aria-label="Bolani topshirish ko‘rsatkichlari">
         <div className="att-stat-box">
           <span className="att-stat-dot" style={{ background: 'var(--brand-primary)' }} />
           <div className="att-stat-info">
-            <span className="att-stat-count tabular-nums">{stats.total}</span>
+            <span className="att-stat-count tabular-nums">{summary.total}</span>
             <span className="att-stat-title">Jami bolalar</span>
           </div>
         </div>
@@ -180,7 +264,7 @@ export const HandoverPage: React.FC = () => {
           <span className="att-stat-dot" style={{ background: '#0284c7' }} />
           <div className="att-stat-info">
             <span className="att-stat-count tabular-nums" style={{ color: '#0284c7' }}>
-              {stats.noticeCount}
+              {summary.noticeCount}
             </span>
             <span className="att-stat-title">Ota-ona eslatmalari</span>
           </div>
@@ -189,96 +273,47 @@ export const HandoverPage: React.FC = () => {
           <span className="att-stat-dot" style={{ background: 'var(--success-dot)' }} />
           <div className="att-stat-info">
             <span className="att-stat-count tabular-nums" style={{ color: 'var(--success-text)' }}>
-              {stats.pickedUpCount}
+              {summary.pickedUp}
             </span>
             <span className="att-stat-title">Bugun topshirilgan</span>
           </div>
         </div>
         <div className="att-stat-box">
-          <span className="att-stat-dot" style={{ background: '#f59e0b' }} />
+          <span className="att-stat-dot" style={{ background: '#94a3b8' }} />
           <div className="att-stat-info">
-            <span className="att-stat-count tabular-nums" style={{ color: '#b45309' }}>
-              {stats.waitingCount}
+            <span className="att-stat-count tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {summary.waiting}
             </span>
             <span className="att-stat-title">Kutilmoqda</span>
           </div>
         </div>
       </section>
 
-      {/* Status Filter Tabs */}
-      <div className="handover-status-tabs">
-        {(
-          [
-            { key: 'all', label: `Barchasi (${stats.total})` },
-            { key: 'has_notice', label: `Ota-ona eslatmasi (${stats.noticeCount})` },
-            { key: 'waiting', label: `Kutilmoqda (${stats.waitingCount})` },
-            { key: 'picked_up', label: `Topshirilgan (${stats.pickedUpCount})` },
-          ] as { key: FilterStatus; label: string }[]
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            className={`handover-tab-btn ${statusFilter === tab.key ? 'active' : ''}`}
-            onClick={() => setStatusFilter(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Cards Grid */}
+      {/* Handover Table (matches AttendanceTable) */}
       {isLoading ? (
-        <div className="card" style={{ padding: '48px 20px', textAlign: 'center' }}>
-          <div className="text-muted">Bolani topshirish ro‘yxati yuklanmoqda...</div>
+        <div className="card" style={{ padding: '40px 20px', textAlign: 'center' }}>
+          <div className="text-muted">Ma’lumotlar yuklanmoqda...</div>
         </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="card" style={{ padding: '48px 20px', textAlign: 'center' }}>
-          <div className="text-muted">Tanlangan filter bo‘yicha tarbiyalanuvchilar topilmadi.</div>
+      ) : filteredRows.length === 0 ? (
+        <div className="card" style={{ padding: '40px 20px', textAlign: 'center' }}>
+          <div className="text-muted">Tanlangan guruh bo‘yicha tarbiyalanuvchilar topilmadi.</div>
         </div>
       ) : (
-        <div className="handover-grid">
-          {filteredItems.map((item) => (
-            <HandoverChildCard
-              key={item.childId}
-              item={item}
-              onStartHandover={handleOpenCreate}
-              onEditCompleted={handleOpenEdit}
-              onPreviewPhoto={(url, caption) => setPreviewPhoto({ url, caption })}
-            />
-          ))}
-        </div>
+        <HandoverTable
+          rows={filteredRows}
+          onTogglePickedUp={handleTogglePickedUp}
+          onUpdateNotes={handleUpdateNotes}
+          onOpenCameraModal={(r) => setCameraRow(r)}
+        />
       )}
 
-      {/* Capture / Confirm Handover Modal */}
+      {/* Compact Camera Modal */}
       <HandoverCaptureModal
-        isOpen={Boolean(modalChild)}
-        onClose={handleCloseModal}
-        child={modalChild}
-        activeNotice={modalNotice}
-        editRecord={modalEditRecord}
-        onSubmit={handleModalSubmit}
+        isOpen={Boolean(cameraRow)}
+        onClose={() => setCameraRow(null)}
+        row={cameraRow}
+        onSavePhoto={handleSavePhoto}
       />
-
-      {/* Photo Lightbox Preview */}
-      <Modal
-        isOpen={Boolean(previewPhoto)}
-        onClose={() => setPreviewPhoto(null)}
-        title={previewPhoto?.caption || 'Topshirish fotosi'}
-        size="lg"
-        footer={
-          <Button variant="secondary" type="button" onClick={() => setPreviewPhoto(null)}>
-            Yopish
-          </Button>
-        }
-      >
-        {previewPhoto && (
-          <img
-            src={previewPhoto.url}
-            alt={previewPhoto.caption}
-            style={{ width: '100%', maxHeight: '72vh', objectFit: 'contain', borderRadius: 10 }}
-          />
-        )}
-      </Modal>
     </div>
   );
 };

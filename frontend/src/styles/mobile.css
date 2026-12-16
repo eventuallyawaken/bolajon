@@ -22,8 +22,7 @@ body {
 .card,
 .kpi-card,
 .profile-content-area,
-.profile-sidebar-card,
-.modal {
+.profile-sidebar-card {
   min-width: 0;
   max-width: 100%;
 }

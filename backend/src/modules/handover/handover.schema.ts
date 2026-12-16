@@ -27,3 +27,22 @@ export const updateHandoverNoteSchema = z.object({
     handoverPhotoUrl: z.string().max(2_500_000, 'Rasm hajmi juda katta').optional(),
   }),
 });
+
+export const saveBatchHandoverSchema = z.object({
+  body: z.object({
+    date: z.string().optional(),
+    records: z.array(
+      z.object({
+        childId: z.string().min(1),
+        pickupId: z.string().optional(),
+        isPickedUp: z.boolean(),
+        personName: z.string().trim().optional(),
+        relation: z.string().trim().optional(),
+        phone: z.string().trim().optional(),
+        handoverNotes: z.string().trim().max(1000).optional(),
+        handoverPhotoUrl: z.string().max(2_500_000).optional(),
+      })
+    ),
+  }),
+});
+

@@ -61,4 +61,28 @@ export const handoverController = {
       next(err);
     }
   },
+
+  async saveBatch(req: Request, res: Response, next: NextFunction) {
+    try {
+      const tenantId = req.tenantId!;
+      const actor = req.user?.userId
+        ? await prisma.user.findUnique({ where: { id: req.user.userId }, select: { fullName: true } })
+        : null;
+
+      const data = await handoverService.saveBatchHandover(
+        tenantId,
+        req.user!.userId,
+        actor?.fullName || 'Tarbiyachi',
+        req.body
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: 'Bolani topshirish ma’lumotlari saqlandi!',
+        data,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
 };

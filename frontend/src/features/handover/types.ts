@@ -43,3 +43,40 @@ export interface CompleteHandoverInput {
   handoverPhotoUrl?: string;
   handoverNotes?: string;
 }
+
+export interface HandoverRowState {
+  childId: string;
+  childName: string;
+  initials: string;
+  groupName: string;
+  primaryParentName: string;
+  primaryParentPhone: string;
+  isPresentToday: boolean;
+  morningNote: string;
+  pickupId?: string;
+  hasParentNotice: boolean;
+  noticePersonName: string;
+  noticeRelation: string;
+  noticePhone: string;
+  noticePassportInfo: string;
+  noticeExpectedTime: string;
+  noticeParentNotes: string;
+  noticeParentPhotoUrl: string;
+  isPickedUp: boolean;
+  handoverPhotoUrl: string;
+  handoverNotes: string;
+  confirmedByName: string;
+  pickedUpAt?: string;
+}
+
+export interface SaveBatchHandoverItem {
+  childId: string;
+  pickupId?: string;
+  isPickedUp: boolean;
+  personName?: string;
+  relation?: string;
+  phone?: string;
+  handoverNotes?: string;
+  handoverPhotoUrl?: string;
+}
+
