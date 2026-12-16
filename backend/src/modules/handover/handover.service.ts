@@ -30,7 +30,7 @@ function serializePickupRecord(p: {
   return {
     id: p.id,
     childId: p.childId,
-    hasParentNotice: Boolean(p.createdByUserId),
+    hasParentNotice: Boolean(p.createdByUserId || p.passportInfo || p.expectedTime || p.notes),
     personName: p.personName,
     relation: p.relation,
     phone: p.phone,
@@ -78,7 +78,7 @@ export const handoverService = {
             pickupDate: targetDate,
             status: { not: 'cancelled' },
           },
-          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+          orderBy: [{ status: 'asc' }, { pickedUpAt: 'desc' }, { updatedAt: 'desc' }, { createdAt: 'desc' }],
         },
       },
       orderBy: [{ group: { name: 'asc' } }, { fullName: 'asc' }],
@@ -359,7 +359,10 @@ export const handoverService = {
           });
         }
       } else if (existing) {
-        if (existing.createdByUserId) {
+        const isParentNotice = Boolean(
+          existing.createdByUserId || existing.passportInfo || existing.expectedTime || existing.notes
+        );
+        if (isParentNotice) {
           // Revert parent notice back to active/waiting and keep note if any
           if (existing.status !== 'active' || (existing.handoverNotes || '') !== (cleanedNotes || '')) {
             await prisma.pickupAuthorization.update({

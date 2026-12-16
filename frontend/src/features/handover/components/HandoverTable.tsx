@@ -131,7 +131,7 @@ export const HandoverTable: React.FC<HandoverTableProps> = ({
                       <UserAvatar
                         fullName={row.childName}
                         avatarUrl={row.handoverPhotoUrl}
-                        size={38}
+                        size={40}
                         borderColor="#10b981"
                       />
                     </button>

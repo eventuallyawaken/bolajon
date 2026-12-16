@@ -12,9 +12,10 @@ import { HandoverCaptureModal } from '../components/HandoverCaptureModal';
 
 function mapQueueItemToRow(item: HandoverChildItem): HandoverRowState {
   const activeNotice = item.pendingNotices[0];
-  const latestDone = item.completedHandovers[0];
+  const doneWithPhoto = item.completedHandovers.find((h) => Boolean(h.handoverPhotoUrl));
+  const latestDone = doneWithPhoto || item.completedHandovers[0];
   const refNotice = activeNotice || item.completedHandovers.find((h) => h.hasParentNotice);
-  const currentRecord = activeNotice || latestDone;
+  const currentRecord = doneWithPhoto || activeNotice || latestDone;
 
   return {
     childId: item.childId,
@@ -157,7 +158,7 @@ export const HandoverPage: React.FC = () => {
     handoverPhotoUrl: string;
     handoverNotes: string;
   }) => {
-    if (payload.pickupId && cameraRow?.isPickedUp) {
+    if (payload.pickupId && (cameraRow?.isPickedUp || payload.handoverPhotoUrl === '')) {
       await handoverApi.updateNote(payload.pickupId, {
         handoverNotes: payload.handoverNotes,
         handoverPhotoUrl: payload.handoverPhotoUrl,
@@ -174,7 +175,21 @@ export const HandoverPage: React.FC = () => {
         handoverNotes: payload.handoverNotes || undefined,
       });
     }
-    toast.success(payload.handoverPhotoUrl ? 'Topshirish fotosi va izoh saqlandi!' : 'Topshirish saqlandi!');
+    setRows((prev) =>
+      prev.map((r) =>
+        r.childId === payload.childId
+          ? {
+              ...r,
+              handoverPhotoUrl: payload.handoverPhotoUrl,
+              handoverNotes: payload.handoverNotes,
+              isPickedUp: payload.handoverPhotoUrl ? true : r.isPickedUp,
+            }
+          : r
+      )
+    );
+    toast.success(
+      payload.handoverPhotoUrl ? 'Topshirish rasmi saqlandi!' : 'Topshirish rasmi olib tashlandi!'
+    );
     await loadQueue(selectedGroupId, selectedDate);
   };
 
